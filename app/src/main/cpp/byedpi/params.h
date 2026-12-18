@@ -38,6 +38,7 @@
 #define DETECT_TLS_ERR 2
 #define DETECT_TORST 8
 #define DETECT_CONNECT 16
+#define DETECT_RET 32
 
 #define AUTO_ONRECONN 1
 #define AUTO_NORECONN 2
@@ -198,6 +199,7 @@ struct params {
     int tls_to_count_lim;
     int tls_to_bytes_lim;
     int tcp_to_bytes_lim;
+    int ret_lim;        /* M4: retransmit threshold for the ret auto-trigger (0=off) */
     char cache_pre;
     int mode;
     bool ipv6;

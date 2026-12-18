@@ -109,8 +109,9 @@ static const char help_text[] = {
     "    -T, --tcp-timeout <s[:b]> Set TCP_USER_TIMEOUT option\n"
     #endif
     "    -W, --tls-timeout <s:c:b> Set TLS timeout\n"
-    "    -A, --auto <t,r,s,n,c>    Try desync params after this option\n"
+    "    -A, --auto <t,r,s,n,c,ret=N>  Try desync params after this option\n"
     "                              Detect: torst,redirect,ssl_err,none,conn\n"
+    "                              ret=N: also reconnect when retransmits >= N\n"
     "    -L, --auto-mode <s,o,n>   Mode: swop,onreconn,noreconn\n"
     "    -y, --cache-file <path|-> Dump cache to file or stdout\n"
     "    -u, --cache-ttl <sec>     Lifetime of cached desync params for IP\n"
@@ -1004,6 +1005,18 @@ int parse_args(int argc, char **argv)
             }
             end = optarg;
             while (end && !invalid) {
+                if (!strncmp(end, "ret=", 4)) {
+                    char *num_end;
+                    long n = strtol(end + 4, &num_end, 10);
+                    if (num_end == end + 4 || (*num_end && *num_end != ',')) {
+                        invalid = 1;
+                        break;
+                    }
+                    dp->detect |= DETECT_RET;
+                    params.ret_lim = (int)n;
+                    end = (*num_end == ',') ? num_end + 1 : NULL;
+                    continue;
+                }
                 switch (*end) {
                     case 't': 
                         dp->detect |= DETECT_TORST;

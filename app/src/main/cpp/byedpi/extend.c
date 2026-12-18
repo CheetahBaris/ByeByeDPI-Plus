@@ -894,7 +894,46 @@ static int on_torst(struct poolhd *pool, struct eval *val)
 }
 
 
+#ifdef __linux__
+#include <linux/tcp.h>
+#include <stddef.h>
+/* M4: current retransmit count on a socket, or -1 if unavailable
+ * (non-Linux, or kernel lacking the field). Callers treat -1 as "no data". */
+static int sock_retransmits(int sfd)
+{
+    struct tcp_info tcpi;
+    socklen_t ts = sizeof(tcpi);
+    
+    if (getsockopt(sfd, IPPROTO_TCP, TCP_INFO, (char *)&tcpi, &ts) < 0) {
+        return -1;
+    }
+    if (ts <= offsetof(struct tcp_info, tcpi_retransmits)) {
+        return -1;
+    }
+    return (int)tcpi.tcpi_retransmits;
+}
+#else
+static int sock_retransmits(int sfd)
+{
+    (void)sfd;
+    return -1;
+}
+#endif
+
+
 int on_timeout(struct poolhd *pool, struct eval *val) {
+    /* M4: retransmit-based self-heal. If the server connection is stuck
+     * retransmitting above the threshold (DPI dropping client->server packets),
+     * fail fast so on_trigger() switches to the next desync group.
+     * Opt-in: params.ret_lim defaults to 0 (disabled) -> unchanged behavior. */
+    if (params.ret_lim > 0) {
+        int retrans = sock_retransmits(val->fd);
+        if (retrans >= params.ret_lim) {
+            LOG(LOG_S, "ret trigger: retransmits=%d >= lim=%d (fd=%d)\n",
+                retrans, params.ret_lim, val->fd);
+            return on_trigger(DETECT_RET, pool, val, 1);
+        }
+    }
     /* Zero bytes received from server = DPI blackhole: fail fast on first tick.
        Keep multi-tick grace only when partial TLS bytes are already arriving. */
     if (!val->recv_count || ++val->to_count >= params.tls_to_count_lim) {
