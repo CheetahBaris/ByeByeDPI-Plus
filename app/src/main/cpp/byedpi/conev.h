@@ -120,6 +120,7 @@ struct eval {
     unsigned int part_sent;
     bool hrr_seen;          /* M11: server sent a HelloRetryRequest */
     unsigned long tampered;     /* M7: bytes desynced on this connection (tamper-window) */
+    uint64_t fixseg_since;      /* M2.5: start of the bounded SNDBUF wait (0 = not waiting) */
 };
 
 struct poolhd {

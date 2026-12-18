@@ -146,6 +146,10 @@ struct desync_params {
     int rounds[2];
     bool hrr;           /* M11: re-desync the 2nd ClientHello after HRR */
     long tamper_bytes;  /* M7: stop desyncing after this many bytes (0=off) */
+    int seg_delay_n;      /* M3: number of --seg-delay entries (max 8) */
+    int seg_delay_pos[8]; /* M3: part number to pause after */
+    int seg_delay_ms[8];  /* M3: pause duration in ms */
+    int fix_seg_ms;       /* M2.5: bounded SNDBUF drain wait between parts (0=off) */
     
     bool rst;
     

@@ -797,13 +797,59 @@ ssize_t desync(struct poolhd *pool,
             return lp + s - offset;
         }
         
+        /* M3: seg-delay — pause after sending this part (round 1 only).
+         * Async equivalent of usleep(): arm a TV_DELAY timer and return;
+         * the event loop resumes desync here, the sent part is replayed as
+         * a no-op via part_sent, and the next part goes out after the pause
+         * (spreads the split across the DPI analysis window). */
+        if (curr_part != part_skip && owner->round_count <= 1
+                && dp.seg_delay_n) {
+            for (int k = 0; k < dp.seg_delay_n; k++) {
+                if (dp.seg_delay_pos[k] == (int)curr_part) {
+                    LOG(LOG_S, "seg-delay: part=%u, pause=%d ms\n",
+                        curr_part, dp.seg_delay_ms[k]);
+                    set_timer(pool, val, dp.seg_delay_ms[k], TV_DELAY);
+                    *wait = true;
+                    return pos - offset;
+                }
+            }
+        }
+        
+        /* Between parts: wait until SNDBUF is empty — Linux coalesces split
+         * parts while SNDBUF is not empty. M2.5 --fix-seg: in round 1 the
+         * wait is bounded; after fix_seg_ms elapsed, send anyway instead of
+         * stalling the handshake (segmentation guarantee is then lost, but
+         * the request progresses). */
         if (sock_has_notsent(sfd) 
                 || (params.wait_send 
                     && curr_part > part_skip)) {
-            LOG(LOG_S, "sock_has_notsent\n");
-            set_timer(pool, val, params.await_int, TV_DELAY);
-            *wait = true;
-            return pos - offset;
+            if (dp.fix_seg_ms > 0 && owner->round_count <= 1) {
+                uint64_t now = conev_now_ms();
+                if (!val->fixseg_since) {
+                    val->fixseg_since = now;
+                }
+                if (now - val->fixseg_since >= (uint64_t)dp.fix_seg_ms) {
+                    LOG(LOG_S, "fix-seg: %llu ms waiting, sending anyway (pos=%ld)\n",
+                        (unsigned long long)(now - val->fixseg_since), pos);
+                    val->fixseg_since = 0;
+                }
+                else {
+                    LOG(LOG_S, "sock_has_notsent\n");
+                    set_timer(pool, val, params.await_int, TV_DELAY);
+                    *wait = true;
+                    return pos - offset;
+                }
+            }
+            else {
+                val->fixseg_since = 0;
+                LOG(LOG_S, "sock_has_notsent\n");
+                set_timer(pool, val, params.await_int, TV_DELAY);
+                *wait = true;
+                return pos - offset;
+            }
+        }
+        else {
+            val->fixseg_since = 0;
         }
         restore_state(val);
         

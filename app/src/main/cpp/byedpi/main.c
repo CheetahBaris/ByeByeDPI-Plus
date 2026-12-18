@@ -50,7 +50,9 @@ enum {
     OPT_TLS_PAD,
     OPT_QUIC_RAND,
     OPT_UDP_REDIRECT,
-    OPT_TCP_TAMPER_WINDOW
+    OPT_TCP_TAMPER_WINDOW,
+    OPT_SEG_DELAY,
+    OPT_FIX_SEG
 };
 
 ASSERT(sizeof(struct in_addr) == 4)
@@ -161,6 +163,15 @@ static const char help_text[] = {
     "        --quic-rand           Randomize QUIC Initial fake CIDs and tail per packet\n"
     "        --udp-redirect <a=b>  Redirect UDP dst ip:port=ip:port (e.g. local DoH)\n"
     "        --tamper-window <bytes>  Stop desyncing after N bytes, pass the rest\n"
+};
+
+/* Second half of the help text: a single concatenated string literal is
+ * limited to 4095 chars by ISO C99 (-Woverlength-strings), and the full
+ * help outgrew that limit. */
+static const char help_text2[] = {
+    "        --seg-delay <pos:ms>  Pause N ms before sending part N (round 1, repeatable)\n"
+    "        --fix-seg <ms>        Wait up to N ms for SNDBUF to drain between parts\n"
+    "                              (round 1; send anyway on timeout)\n"
     #ifdef __linux__
     "    -Y, --drop-sack           Drop packets with SACK extension\n"
     #endif
@@ -251,6 +262,8 @@ const struct option options[] = {
     {"quic-rand",     0, 0, OPT_QUIC_RAND},
     {"udp-redirect",  1, 0, OPT_UDP_REDIRECT},
     {"tamper-window", 1, 0, OPT_TCP_TAMPER_WINDOW},
+    {"seg-delay",     1, 0, OPT_SEG_DELAY},
+    {"fix-seg",       1, 0, OPT_FIX_SEG},
     {0}
 };
     
@@ -901,7 +914,7 @@ int parse_args(int argc, char **argv)
             break;
         #endif
         case 'h':
-            printf(help_text);
+            printf("%s%s", help_text, help_text2);
             return 1;
         case 'v':
             printf("%s\n", VERSION);
@@ -1591,6 +1604,36 @@ int parse_args(int argc, char **argv)
                 invalid = 1;
             else
                 dp->tamper_bytes = (long)val;
+            break;
+
+        case OPT_SEG_DELAY: {
+            char *e2 = 0;
+            long p = strtol(optarg, &e2, 0);
+            if (e2 == optarg || *e2 != ':' || p < 1 || p > 64) {
+                invalid = 1;
+                break;
+            }
+            long ms = strtol(e2 + 1, &e2, 0);
+            if (*e2 || ms < 1 || ms > 5000) {
+                invalid = 1;
+                break;
+            }
+            if (dp->seg_delay_n >= 8) {
+                invalid = 1;
+                break;
+            }
+            dp->seg_delay_pos[dp->seg_delay_n] = (int)p;
+            dp->seg_delay_ms[dp->seg_delay_n] = (int)ms;
+            dp->seg_delay_n++;
+            break;
+        }
+
+        case OPT_FIX_SEG:
+            val = strtol(optarg, &end, 0);
+            if (end == optarg || val < 1 || val > 2000 || *end)
+                invalid = 1;
+            else
+                dp->fix_seg_ms = (int)val;
             break;
 
         case OPT_QUIC_RAND:
