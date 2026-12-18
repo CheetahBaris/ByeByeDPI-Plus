@@ -11,6 +11,7 @@
 #include "autottl.h"
 #include "error.h"
 #include "conev.h"
+#include "extend.h"
 
 #ifndef _WIN32
     #include <arpa/inet.h>
@@ -1792,6 +1793,7 @@ int main(int argc, char **argv)
         clear_params(cmd_line, argv);
         return -1;
     }
+    advice_summary();
     dump_all_cache();
     clear_params(cmd_line, argv);
     return 0;

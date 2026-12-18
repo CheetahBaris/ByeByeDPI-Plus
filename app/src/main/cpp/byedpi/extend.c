@@ -800,6 +800,29 @@ static void swop_groups(struct desync_params *dpc, struct desync_params *dpn)
 }
 
 
+/* M10: ADVICE diagnostics — per-trigger-type counters (atomic, C99+GCC).
+ * The engine reports failures; the app-side advisor aggregates them. */
+static int advice_n_torst;
+static int advice_n_tls_err;
+static int advice_n_redirect;
+static int advice_n_connect;
+static int advice_n_ret;
+
+
+/* M10: end-of-session ADVICE summary (trigger counts). Call after the event
+ * loop ends (NOT from a signal handler). */
+void advice_summary(void)
+{
+    LOG(LOG_S,
+        "ADVICE_SUMMARY: torst=%d tls_err=%d redirect=%d connect=%d ret=%d\n",
+        __atomic_load_n(&advice_n_torst, __ATOMIC_RELAXED),
+        __atomic_load_n(&advice_n_tls_err, __ATOMIC_RELAXED),
+        __atomic_load_n(&advice_n_redirect, __ATOMIC_RELAXED),
+        __atomic_load_n(&advice_n_connect, __ATOMIC_RELAXED),
+        __atomic_load_n(&advice_n_ret, __ATOMIC_RELAXED));
+}
+
+
 int on_trigger(int type, struct poolhd *pool, struct eval *val, bool client_alive)
 {
     struct eval *lav = val->pair;
@@ -824,6 +847,26 @@ int on_trigger(int type, struct poolhd *pool, struct eval *val, bool client_aliv
     __atomic_fetch_add(&lav->dp->fail_count, 1, __ATOMIC_RELAXED);
     lav->dp_mask |= lav->dp->bit;
     lav->detect = type;
+
+    /* M10: machine-readable failure signature for the app-side advisor.
+     * The engine reports what failed; it does not diagnose. */
+    {
+        const char *kind;
+        int *ctr;
+        switch (type) {
+            case DETECT_TORST:      kind = "torst";    ctr = &advice_n_torst;    break;
+            case DETECT_TLS_ERR:    kind = "tls_err";  ctr = &advice_n_tls_err;  break;
+            case DETECT_HTTP_LOCAT: kind = "redirect"; ctr = &advice_n_redirect; break;
+            case DETECT_CONNECT:    kind = "connect";  ctr = &advice_n_connect;  break;
+            case DETECT_RET:        kind = "ret";      ctr = &advice_n_ret;      break;
+            default:                kind = "other";    ctr = NULL;               break;
+        }
+        if (ctr) {
+            __atomic_fetch_add(ctr, 1, __ATOMIC_RELAXED);
+        }
+        LOG(LOG_S, "ADVICE: %s ip=%s group=%d\n",
+            kind, straddr(val->addr).s, lav->dp->id);
+    }
     
     uint64_t uncheked = lav->dp_mask;
     struct desync_params *dp = params.dp, *next = 0;
