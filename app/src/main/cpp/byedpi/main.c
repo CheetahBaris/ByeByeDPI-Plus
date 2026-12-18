@@ -48,7 +48,8 @@ enum {
     OPT_HOST_CACHE_FILE,
     OPT_TLS_PAD,
     OPT_QUIC_RAND,
-    OPT_UDP_REDIRECT
+    OPT_UDP_REDIRECT,
+    OPT_TCP_TAMPER_WINDOW
 };
 
 ASSERT(sizeof(struct in_addr) == 4)
@@ -158,6 +159,7 @@ static const char help_text[] = {
     "        --tls-pad <bytes>     Pad TLS ClientHello with RFC 7685 padding extension\n"
     "        --quic-rand           Randomize QUIC Initial fake CIDs and tail per packet\n"
     "        --udp-redirect <a=b>  Redirect UDP dst ip:port=ip:port (e.g. local DoH)\n"
+    "        --tamper-window <bytes>  Stop desyncing after N bytes, pass the rest\n"
     #ifdef __linux__
     "    -Y, --drop-sack           Drop packets with SACK extension\n"
     #endif
@@ -247,6 +249,7 @@ const struct option options[] = {
     {"tls-pad",       1, 0, OPT_TLS_PAD},
     {"quic-rand",     0, 0, OPT_QUIC_RAND},
     {"udp-redirect",  1, 0, OPT_UDP_REDIRECT},
+    {"tamper-window", 1, 0, OPT_TCP_TAMPER_WINDOW},
     {0}
 };
     
@@ -1579,6 +1582,14 @@ int parse_args(int argc, char **argv)
                 invalid = 1;
             else
                 dp->tls_pad = (int)val;
+            break;
+
+        case OPT_TCP_TAMPER_WINDOW:
+            val = strtol(optarg, &end, 0);
+            if (end == optarg || val < 1 || val > 100000000 || *end)
+                invalid = 1;
+            else
+                dp->tamper_bytes = (long)val;
             break;
 
         case OPT_QUIC_RAND:

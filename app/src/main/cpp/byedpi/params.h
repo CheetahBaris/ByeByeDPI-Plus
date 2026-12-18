@@ -145,6 +145,7 @@ struct desync_params {
     uint16_t pf[2];
     int rounds[2];
     bool hrr;           /* M11: re-desync the 2nd ClientHello after HRR */
+    long tamper_bytes;  /* M7: stop desyncing after this many bytes (0=off) */
     
     bool rst;
     

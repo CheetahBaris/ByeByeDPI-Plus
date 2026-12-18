@@ -1551,12 +1551,21 @@ ssize_t tcp_send_hook(struct poolhd *pool,
             client->hrr_seen = 0;
             LOG(LOG_S, "HRR re-desync: round=%d, fd=%d\n", r, remote->fd);
         }
+        /* M7: tamper-window — once this many bytes have been desynced on the
+         * connection, stop desyncing and pass the rest through untouched. */
+        if (desync_on && client->dp->tamper_bytes > 0
+                && client->tampered >= (unsigned long)client->dp->tamper_bytes) {
+            desync_on = 0;
+        }
         if (!desync_on) {
             skip = 1;
         }
         else {
             LOG(LOG_S, "desync TCP: group=%d, round=%d, fd=%d\n", client->dp->id, r, remote->fd);
             sn = desync(pool, remote, buff, n, wait);
+            if (sn > 0) {
+                client->tampered += (unsigned long)sn;
+            }
         }
     }
     if (skip) {

@@ -119,6 +119,7 @@ struct eval {
     size_t restore_orig_len;
     unsigned int part_sent;
     bool hrr_seen;          /* M11: server sent a HelloRetryRequest */
+    unsigned long tampered;     /* M7: bytes desynced on this connection (tamper-window) */
 };
 
 struct poolhd {
