@@ -1503,7 +1503,16 @@ ssize_t tcp_send_hook(struct poolhd *pool,
             return -1;
         }
         int r = client->round_count;
-        if (!check_round(client->dp->rounds, r)) {
+        int desync_on = check_round(client->dp->rounds, r);
+        if (!desync_on && client->dp->hrr && client->hrr_seen
+                && r == 2 && is_tls_chello(buff->data + off, *n - off)) {
+            /* M11: this is the 2nd ClientHello after a HelloRetryRequest —
+             * desync it as well, otherwise the clean CH leaks the SNI. */
+            desync_on = 1;
+            client->hrr_seen = 0;
+            LOG(LOG_S, "HRR re-desync: round=%d, fd=%d\n", r, remote->fd);
+        }
+        if (!desync_on) {
             skip = 1;
         }
         else {
@@ -1576,6 +1585,14 @@ ssize_t tcp_recv_hook(struct poolhd *pool,
     }
     //
     if (val->flag == FLAG_CONN) {
+        /* M11: the server asked for a retry (HelloRetryRequest). Arm
+         * re-desync of the client's second ClientHello — by default it
+         * would go out clean (round 2 is outside the desync rounds). */
+        if (val->pair && val->pair->dp && val->pair->dp->hrr
+                && !val->pair->hrr_seen && is_tls_hrr(buff->data, n)) {
+            val->pair->hrr_seen = 1;
+            LOG(LOG_S, "HRR detected (fd=%d)\n", val->fd);
+        }
         if (val->pair && val->pair->tv_type == TV_RACE) {
             remove_timer(pool, val->pair);
         }

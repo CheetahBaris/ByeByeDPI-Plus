@@ -143,6 +143,7 @@ struct desync_params {
     struct mphdr *ipset;
     uint16_t pf[2];
     int rounds[2];
+    bool hrr;           /* M11: re-desync the 2nd ClientHello after HRR */
     
     bool rst;
     

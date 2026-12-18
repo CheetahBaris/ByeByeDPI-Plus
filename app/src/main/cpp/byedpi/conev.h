@@ -118,6 +118,7 @@ struct eval {
     const char *restore_orig;
     size_t restore_orig_len;
     unsigned int part_sent;
+    bool hrr_seen;          /* M11: server sent a HelloRetryRequest */
 };
 
 struct poolhd {

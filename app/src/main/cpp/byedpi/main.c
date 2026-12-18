@@ -119,6 +119,7 @@ static const char help_text[] = {
     "    -j, --ipset <file|:str>   IP whitelist\n"
     "    -V, --pf <port[-portr]>   Ports range whitelist\n"
     "    -R, --round <num[-numr]>  Number of request to which desync will be applied\n"
+    "    -J, --hrr                 Re-desync the 2nd ClientHello (TLS 1.3 HRR)\n"
     "    -s, --split <pos_t>       Position format: offset[:repeats:skip][+flag1[flag2]]\n"
     "                              Flags: +s - SNI offset, +h - HTTP host offset, +n - null\n"
     "                              Additional flags: +e - end, +m - middle, +d - SLD, +l - midSLD\n"
@@ -198,6 +199,7 @@ const struct option options[] = {
     {"hosts",         1, 0, 'H'},
     {"pf",            1, 0, 'V'},
     {"round",         1, 0, 'R'},
+    {"hrr",           0, 0, 'J'},
     {"split",         1, 0, 's'},
     {"disorder",      1, 0, 'd'},
     {"oob",           1, 0, 'o'},
@@ -1369,6 +1371,10 @@ int parse_args(int argc, char **argv)
                 else
                     dp->rounds[1] = val;
             }
+            break;
+            
+        case 'J':
+            dp->hrr = 1;
             break;
             
         case 'g':

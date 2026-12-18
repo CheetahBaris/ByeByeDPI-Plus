@@ -718,6 +718,51 @@ bool is_tls_shello(const char *buffer, size_t bsize)
         buffer[5] == 0x02);
 }
 
+
+bool is_tls_hrr(const char *buffer, size_t bsize)
+{
+    /* SHA-256 of "HelloRetryRequest" — RFC 8446, section 4.1.3. A server
+     * that needs more key share material sends a ServerHello whose Random
+     * is set to this fixed value; the client must answer with a second
+     * ClientHello. ciadpi desyncs only the first CH by default, so this
+     * clean second CH is a detectable leak (M11). */
+    static const uint8_t hrr_rand[32] = {
+        0xcf, 0x21, 0xad, 0x74, 0xe5, 0x9a, 0x61, 0x11,
+        0xbe, 0x1d, 0x8c, 0x02, 0x1e, 0x65, 0xb8, 0x91,
+        0xc2, 0xa2, 0x11, 0x16, 0x7a, 0xbb, 0x8c, 0x5e,
+        0x07, 0x9e, 0x09, 0xe2, 0xc8, 0xa8, 0x33, 0x9c
+    };
+    size_t pos = 0;
+    
+    while (pos + 5 <= bsize) {
+        uint8_t rt = (uint8_t)buffer[pos];
+        if (rt != 0x16 && rt != 0x17) {
+            return false;
+        }
+        size_t rec_end = pos + 5
+            + ((size_t)(uint8_t)buffer[pos + 3] << 8)
+            + (uint8_t)buffer[pos + 4];
+        if (rec_end > bsize) {
+            return false;  /* incomplete record — cannot confirm */
+        }
+        /* walk the handshake messages inside the record */
+        for (size_t hs = pos + 5; hs + 4 <= rec_end; ) {
+            uint8_t ht = (uint8_t)buffer[hs];
+            uint32_t hl = ((uint32_t)(uint8_t)buffer[hs + 1] << 16)
+                | ((uint32_t)(uint8_t)buffer[hs + 2] << 8)
+                | (uint32_t)(uint8_t)buffer[hs + 3];
+            /* ServerHello (type 2): Random is at body offset 2 (hs + 6) */
+            if (ht == 0x02 && hs + 38 <= rec_end
+                    && !memcmp(buffer + hs + 6, hrr_rand, 32)) {
+                return true;
+            }
+            hs += 4 + hl;
+        }
+        pos = rec_end;
+    }
+    return false;
+}
+
 /*
 bool is_dns_req(char *buffer, size_t n)
 {

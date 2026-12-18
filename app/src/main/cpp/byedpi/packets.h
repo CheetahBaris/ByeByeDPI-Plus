@@ -48,6 +48,8 @@ bool neq_tls_sid(const char *req, size_t qn, const char *resp, size_t sn);
 
 bool is_tls_shello(const char *buffer, size_t bsize);
 
+bool is_tls_hrr(const char *buffer, size_t bsize);
+
 bool is_tls_client_alert(const char *buffer, size_t bsize);
 
 int part_tls(char *buffer, size_t bsize, ssize_t n, long pos);
