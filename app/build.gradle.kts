@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -6,6 +7,28 @@ plugins {
 }
 
 val abis = setOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+
+// --- Release signing (the fork's own keystore). Credentials are read from the
+// environment or local.properties (gitignored); the keystore file itself is
+// never committed. Mirrors the pattern used in the ByeByeDPI-x-tg project.
+// If not configured, the release APK builds UNSIGNED (debug/smoke still work). ---
+val localProperties = Properties().apply {
+    val f = rootDir.resolve("local.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+fun signingSecret(name: String): String? =
+    System.getenv(name) ?: localProperties.getProperty(name)
+val releaseKeystoreFile = file(signingSecret("KEYSTORE_FILE") ?: "release.keystore")
+val releaseKeystorePassword = signingSecret("KEYSTORE_PASSWORD")
+val releaseKeyAlias = signingSecret("KEY_ALIAS")
+val releaseKeyPassword = signingSecret("KEY_PASSWORD")
+val releaseSigningReady = releaseKeystoreFile.exists() &&
+        releaseKeystorePassword != null && releaseKeyAlias != null && releaseKeyPassword != null
+if (!releaseSigningReady) {
+    println("WARNING: release signing is not configured " +
+        "(set KEYSTORE_FILE/KEYSTORE_PASSWORD/KEY_ALIAS/KEY_PASSWORD in local.properties); " +
+        "the release APK will be UNSIGNED.")
+}
 
 android {
     namespace = "io.github.romanvht.byedpi"
@@ -17,7 +40,11 @@ android {
     ndkVersion = "27.3.13750724"
 
     defaultConfig {
-        applicationId = "io.github.fershani.byebyedpi.plus"
+        // Rebrand: the fork's own applicationId so it can be installed alongside
+        // the original (FershAni) app on the same device. The namespace stays
+        // io.github.romanvht.byedpi because JNI native methods bind to that
+        // package (see byedpi-jni.c), not to the applicationId.
+        applicationId = "io.github.cheetahbaris.byedpiplus"
         minSdk = 21
         //noinspection OldTargetApi
         targetSdk = 34
@@ -28,6 +55,17 @@ android {
 
         ndk {
             abiFilters.addAll(abis)
+        }
+    }
+
+    signingConfigs {
+        if (releaseSigningReady) {
+            create("release") {
+                storeFile = releaseKeystoreFile
+                storePassword = releaseKeystorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
         }
     }
 
@@ -42,6 +80,9 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             isMinifyEnabled = true
             isShrinkResources = true
+            if (releaseSigningReady) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
         debug {
             buildConfigField("String", "VERSION_NAME",  "\"${defaultConfig.versionName}-debug\"")
