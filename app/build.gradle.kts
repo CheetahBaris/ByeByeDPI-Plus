@@ -11,7 +11,10 @@ android {
     namespace = "io.github.romanvht.byedpi"
     //noinspection GradleDependency
     compileSdk = 36
-    ndkVersion = "27.2.12479018"
+    // Local deviation: upstream pins 27.2.12479018, whose SDK install here was
+    // broken (partial .installer only). 27.3.13750724 (r27d) is installed and
+    // ABI-compatible for the C engine. Revisit if upstream NDK is installed.
+    ndkVersion = "27.3.13750724"
 
     defaultConfig {
         applicationId = "io.github.fershani.byebyedpi.plus"
