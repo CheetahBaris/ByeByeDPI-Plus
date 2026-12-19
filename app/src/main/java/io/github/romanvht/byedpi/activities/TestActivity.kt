@@ -50,6 +50,7 @@ class TestActivity : BaseActivity() {
     private lateinit var disclaimerTextView: TextView
     private lateinit var startStopButton: MaterialButton
     private lateinit var smartSynthButton: MaterialButton
+    private lateinit var aiLabButton: MaterialButton
     private lateinit var smartSynthProgressBox: LinearLayout
     private lateinit var smartSynthPhaseText: TextView
     private lateinit var smartSynthPercentText: TextView
@@ -85,6 +86,7 @@ class TestActivity : BaseActivity() {
         disclaimerTextView = findViewById(R.id.disclaimerTextView)
 
         smartSynthButton = findViewById(R.id.smartSynthButton)
+        aiLabButton = findViewById(R.id.aiLabButton)
         smartSynthProgressBox = findViewById(R.id.smartSynthProgressBox)
         smartSynthPhaseText = findViewById(R.id.smartSynthPhaseText)
         smartSynthPercentText = findViewById(R.id.smartSynthPercentText)
@@ -139,6 +141,11 @@ class TestActivity : BaseActivity() {
 
         applyBestButton.setOnClickListener {
             applyBestStrategy()
+        }
+
+        aiLabButton.setOnClickListener {
+            // Лаборатория сама проверяет занятость движка при старте прогона.
+            startActivity(Intent(this, LabActivity::class.java))
         }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {

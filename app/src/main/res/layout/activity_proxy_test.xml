@@ -182,6 +182,20 @@
                     app:icon="@drawable/ic_bolt"
                     app:iconGravity="textStart" />
 
+                <!-- Fallback: встроенный подбор не помог — ИИ-лаборатория. -->
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/aiLabButton"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:layout_marginTop="8dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="@string/ai_lab"
+                    android:textAllCaps="false"
+                    app:cornerRadius="12dp"
+                    app:strokeColor="?attr/appCardStroke" />
+
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
