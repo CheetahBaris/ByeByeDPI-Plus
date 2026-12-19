@@ -19,6 +19,14 @@ data class GroupStats(
         }
 }
 
+data class AdviceStats(
+    val torst: Int = 0,
+    val tlsErr: Int = 0,
+    val redirect: Int = 0,
+    val connect: Int = 0,
+    val ret: Int = 0,
+)
+
 data class EngineStats(
     val running: Boolean = false,
     val version: String = "",
@@ -30,6 +38,7 @@ data class EngineStats(
     val autoTtlCount: Int = 0,
     val autoTtlHits: Long = 0,
     val groups: List<GroupStats> = emptyList(),
+    val advice: AdviceStats = AdviceStats(),
 ) {
     companion object {
         fun fromJson(json: String): EngineStats? {
@@ -40,6 +49,7 @@ data class EngineStats(
                 val obj = parsed.asJsonObject
 
                 val groupsList = parseGroups(obj.get("groups"))
+                val adviceStats = parseAdvice(obj.get("advice"))
 
                 EngineStats(
                     running = obj.optBoolean("running", default = false),
@@ -52,6 +62,7 @@ data class EngineStats(
                     autoTtlCount = obj.optInt("autoTtlCount", "auto_ttl_count", "autottl_count", "auto_ttl", default = 0),
                     autoTtlHits = obj.optLong("autoTtlHits", "auto_ttl_hits", "autottl_hits", default = 0L),
                     groups = groupsList,
+                    advice = adviceStats,
                 )
             } catch (_: Exception) {
                 null
@@ -73,6 +84,18 @@ data class EngineStats(
                 )
             }
             return result
+        }
+
+        private fun parseAdvice(element: JsonElement?): AdviceStats {
+            if (element == null || !element.isJsonObject) return AdviceStats()
+            val a = element.asJsonObject
+            return AdviceStats(
+                torst = a.optInt("torst", default = 0),
+                tlsErr = a.optInt("tls_err", "tlsErr", default = 0),
+                redirect = a.optInt("redirect", default = 0),
+                connect = a.optInt("connect", default = 0),
+                ret = a.optInt("ret", default = 0),
+            )
         }
 
         private fun JsonObject.firstPresent(vararg keys: String): JsonElement? {
