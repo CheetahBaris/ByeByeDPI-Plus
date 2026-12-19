@@ -144,6 +144,114 @@ object LabNetwork {
         return listOfNotNull(gw)
     }
 
+    /** ConnectivityManager (или null, если сервис недоступен). */
+    fun manager(ctx: Context): ConnectivityManager? =
+        ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+
+    /**
+     * Находит уже активную сеть нужного типа (без попыток её поднять).
+     * Используется LLM-стороной ([llmNetwork]); probe-side в форке идёт через
+     * обычную сеть телефона (Part G), acquire/bring-up сюда не вернулись.
+     */
+    fun find(ctx: Context, target: NetTarget): Network? {
+        val cm = manager(ctx) ?: return null
+        val all = cm.allNetworks.toList()
+        return when (target) {
+            NetTarget.SYSTEM -> cm.activeNetwork
+            NetTarget.AUTO -> cm.activeNetwork ?: all.firstOrNull { usable(cm, it) }
+            NetTarget.WIFI -> pick(cm, all, NetworkCapabilities.TRANSPORT_WIFI)
+            NetTarget.CELLULAR -> pick(cm, all, NetworkCapabilities.TRANSPORT_CELLULAR)
+            NetTarget.ETHERNET -> pick(cm, all, NetworkCapabilities.TRANSPORT_ETHERNET)
+            NetTarget.USB -> null
+        }
+    }
+
+    /**
+     * Выбирает сеть нужного транспорта.
+     *
+     * Для мобильной сети обязателен интернет (у LTE есть IMS-сеть без него),
+     * а для Wi-Fi/Ethernet интернет не обязателен: LM Studio может жить в
+     * локальной сети без выхода в интернет.
+     */
+    private fun pick(
+        cm: ConnectivityManager,
+        networks: List<Network>,
+        transport: Int
+    ): Network? {
+        val candidates = networks.filter { has(cm, it, transport) }
+        return candidates.firstOrNull { validated(cm, it) }
+            ?: candidates.firstOrNull { !isLocalOnly(cm, it) }
+            ?: candidates.firstOrNull()
+    }
+
+    private fun isLocalOnly(cm: ConnectivityManager, network: Network): Boolean =
+        cm.getNetworkCapabilities(network)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) != true
+
+    private fun usable(cm: ConnectivityManager, network: Network): Boolean {
+        val caps = cm.getNetworkCapabilities(network) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            !caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+    }
+
+    private fun validated(cm: ConnectivityManager, network: Network): Boolean =
+        cm.getNetworkCapabilities(network)
+            ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+
+    private fun has(cm: ConnectivityManager, network: Network, transport: Int): Boolean {
+        val caps = cm.getNetworkCapabilities(network) ?: return false
+        if (!caps.hasTransport(transport)) return false
+        return !caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+    }
+
+    /**
+     * Адрес ведёт на сам телефон (локальный LLM-сервер или adb reverse).
+     * Для таких адресов привязка к Wi-Fi/LTE не нужна.
+     */
+    fun isLoopbackUrl(raw: String): Boolean {
+        val s = raw.trim().let {
+            if (it.startsWith("http://") || it.startsWith("https://")) it else "http://$it"
+        }
+        val host = runCatching { URL(s).host }.getOrNull()
+            ?.trim('[', ']')
+            ?.lowercase()
+            ?: return false
+        return host == "localhost" || host == "127.0.0.1" ||
+            host == "::1" || host == "0.0.0.0"
+    }
+
+    fun targetLabel(target: NetTarget): String = when (target) {
+        NetTarget.AUTO -> "авто"
+        NetTarget.SYSTEM -> "как в системе"
+        NetTarget.WIFI -> "Wi-Fi"
+        NetTarget.CELLULAR -> "мобильная сеть"
+        NetTarget.ETHERNET -> "Ethernet / USB-модем"
+        NetTarget.USB -> "USB / локально (127.0.0.1)"
+    }
+
+    fun label(ctx: Context, network: Network?): String {
+        val cm = manager(ctx) ?: return "?"
+        return label(cm, network)
+    }
+
+    private fun label(cm: ConnectivityManager, network: Network?): String {
+        if (network == null) return "нет"
+        val caps = cm.getNetworkCapabilities(network)
+        val lp = cm.getLinkProperties(network)
+        val transports = ArrayList<String>()
+        if (caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true) transports.add("Wi-Fi")
+        if (caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true) transports.add("мобильная")
+        if (caps?.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) == true) transports.add("ethernet")
+        if (caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true) transports.add("VPN")
+        val addresses = lp?.linkAddresses
+            ?.mapNotNull { it.address.hostAddress }
+            ?.filter { !it.contains(':') }
+            .orEmpty()
+        return buildString {
+            append(transports.joinToString("+").ifEmpty { "сеть" })
+            if (addresses.isNotEmpty()) append(' ').append(addresses.joinToString(", "))
+        }
+    }
+
     /** Короткое описание сети для UI. */
     fun describe(n: NetworkInfo?): String = when {
         n == null -> "нет данных"
