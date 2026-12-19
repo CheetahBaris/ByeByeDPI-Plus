@@ -466,9 +466,12 @@
     <string name="lab_scan_btn">Find server</string>
     <string name="lab_check_btn">Check LLM</string>
     <string name="lab_model_hint">Model</string>
-    <string name="lab_api_key_hint">API key (not needed for LM Studio)</string>
-    <string name="lab_conn_not_checked">LM Studio not checked</string>
-    <string name="lab_connection_hint">Over Wi-Fi: enable «Serve on Local Network» in LM Studio, PC and phone on the same network. Over cable: adb reverse tcp:1234 tcp:1234, address http://127.0.0.1:1234/v1, «To model» — USB / local. If the model runs on the phone itself — choose «Local (address from field)»: exactly the address entered above is checked (e.g. http://localhost:1234/v1). You can enter only IP:port — /v1 will be added automatically.</string>
+    <string name="lab_api_key_hint">API key (OpenRouter/OpenAI etc.; leave empty for a local server)</string>
+    <string name="lab_conn_not_checked">LLM server not checked</string>
+    <string name="lab_route_loopback">Route: local — server on this phone (no network binding needed)</string>
+    <string name="lab_route_lan">Route: local network (Wi-Fi)</string>
+    <string name="lab_route_wan">Route: external network (internet)</string>
+    <string name="lab_connection_hint">Any OpenAI-compatible server works: LM Studio (port 1234), PocketPal (port 8080) or a cloud API. Over Wi-Fi: the server must listen on the local network (in LM Studio — «Serve on Local Network»), PC and phone on the same network. Over cable: adb reverse tcp:8080 tcp:8080 (or tcp:1234 tcp:1234), address http://127.0.0.1:8080/v1, «To model» — USB / local. If the model runs on the phone itself — choose «Local (address from field)»: exactly the address entered above is checked. You can enter only IP:port — /v1 will be added automatically.</string>
 
     <string name="lab_network_title">Network</string>
     <string name="lab_llm_network_hint">Route to the model (LM Studio) via</string>

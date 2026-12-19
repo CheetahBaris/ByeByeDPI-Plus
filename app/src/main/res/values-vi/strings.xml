@@ -255,9 +255,12 @@
     <string name="lab_scan_btn">Tìm server</string>
     <string name="lab_check_btn">Kiểm tra LLM</string>
     <string name="lab_model_hint">Model</string>
-    <string name="lab_api_key_hint">API key (không cần cho LM Studio)</string>
-    <string name="lab_conn_not_checked">LM Studio chưa được kiểm tra</string>
-    <string name="lab_connection_hint">Qua Wi-Fi: bật «Serve on Local Network» trong LM Studio, máy tính và điện thoại cùng mạng. Qua cáp: adb reverse tcp:1234 tcp:1234, địa chỉ http://127.0.0.1:1234/v1, «Đến model» — USB / cục bộ. Nếu model chạy trên chính điện thoại — chọn chế độ «Cục bộ (địa chỉ từ ô)»: sẽ kiểm tra đúng địa chỉ đã nhập ở trên (ví dụ http://localhost:1234/v1). Có thể chỉ nhập IP:cổng — /v1 sẽ tự thêm.</string>
+    <string name="lab_api_key_hint">API key (OpenRouter/OpenAI v.v.; để trống cho server cục bộ)</string>
+    <string name="lab_conn_not_checked">Server LLM chưa được kiểm tra</string>
+    <string name="lab_route_loopback">Tuyến: cục bộ — server trên chính điện thoại này (không cần ràng buộc mạng)</string>
+    <string name="lab_route_lan">Tuyến: mạng cục bộ (Wi-Fi)</string>
+    <string name="lab_route_wan">Tuyến: mạng ngoài (internet)</string>
+    <string name="lab_connection_hint">Bất kỳ server OpenAI-tương thích nào cũng chạy được: LM Studio (cổng 1234), PocketPal (cổng 8080) hoặc API đám mây. Qua Wi-Fi: server phải lắng nghe trên mạng cục bộ (trong LM Studio — «Serve on Local Network»), máy tính và điện thoại cùng mạng. Qua cáp: adb reverse tcp:8080 tcp:8080 (hoặc tcp:1234 tcp:1234), địa chỉ http://127.0.0.1:8080/v1, «Đến model» — USB / cục bộ. Nếu model chạy trên chính điện thoại — chọn chế độ «Cục bộ (địa chỉ từ ô)». Có thể chỉ nhập IP:cổng — /v1 sẽ tự thêm.</string>
 
     <string name="lab_network_title">Mạng</string>
     <string name="lab_llm_network_hint">Đi tới model (LM Studio) qua</string>

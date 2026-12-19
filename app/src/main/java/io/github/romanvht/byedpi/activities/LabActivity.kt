@@ -92,6 +92,7 @@ class LabActivity : BaseActivity() {
     private lateinit var apiKey: EditText
     private lateinit var modelSpinner: Spinner
     private lateinit var connStatus: TextView
+    private lateinit var routeHint: TextView
 
     // Параметры
     private lateinit var rounds: EditText
@@ -317,6 +318,7 @@ class LabActivity : BaseActivity() {
         apiKey = findViewById(R.id.labApiKey)
         modelSpinner = findViewById(R.id.labModel)
         connStatus = findViewById(R.id.labConnStatus)
+        routeHint = findViewById(R.id.labRouteHint)
         scanModeSpinner = findViewById(R.id.labScanMode)
         scanBtn = findViewById(R.id.labScanBtn)
         checkBtn = findViewById(R.id.labCheckBtn)
@@ -412,6 +414,7 @@ class LabActivity : BaseActivity() {
 
         useOwnSites.setOnCheckedChangeListener { _, _ -> updateSitesSummary() }
         sites.doAfterTextChanged { updateSitesSummary() }
+        baseUrl.doAfterTextChanged { updateRouteHint() }
         useBaseStrategies.setOnCheckedChangeListener { _, _ -> updateStartEnabled() }
         useOwnStrategies.setOnCheckedChangeListener { _, _ -> updateStartEnabled() }
 
@@ -828,6 +831,42 @@ class LabActivity : BaseActivity() {
 
     // --------------------------------------------------------------- LM Studio
 
+    /**
+     * Живая подсказка маршрута для введённого адреса (план A2.1): пользователь
+     * сразу видит, пойдёт ли запрос локально, через локальную сеть (Wi-Fi) или
+     * во внешнюю сеть. Показ/скрытие — на каждое изменение поля baseUrl.
+     */
+    private fun updateRouteHint() {
+        val label = routeLabelFor(baseUrl.text.toString())
+        if (label == null) {
+            routeHint.visibility = View.GONE
+        } else {
+            routeHint.text = label
+            routeHint.visibility = View.VISIBLE
+        }
+    }
+
+    private fun routeLabelFor(raw: String): String? {
+        if (raw.isBlank()) return null
+        val url = LlmClient.normalizeBaseUrl(raw)
+        val host = runCatching { java.net.URL(url).host }.getOrNull()
+        if (host.isNullOrBlank()) return null
+        return when {
+            LabNetwork.isLoopbackUrl(url) -> getString(R.string.lab_route_loopback)
+            isPrivateHost(host) -> getString(R.string.lab_route_lan)
+            else -> getString(R.string.lab_route_wan)
+        }
+    }
+
+    /** Частные диапазоны IPv4 (10/8, 172.16/12, 192.168/16) + *.local. */
+    private fun isPrivateHost(host: String): Boolean {
+        val parts = host.split(".")
+        if (parts.size != 4) return host.endsWith(".local")
+        val a = parts[0].toIntOrNull() ?: return false
+        val b = parts[1].toIntOrNull() ?: return false
+        return a == 10 || (a == 192 && b == 168) || (a == 172 && b in 16..31)
+    }
+
     private fun scanWifi() {
         if (job?.isActive == true) return
         val scanMode = selected(scanModeSpinner, scanOptions, ScanMode.BOTH)
@@ -841,7 +880,7 @@ class LabActivity : BaseActivity() {
                 appendLog("Проверяю адрес из поля «Адрес API»: $enteredUrl …")
             } else {
                 appendLog(
-                    "Ищу LM Studio (${LabNetwork.targetLabel(llmTarget)}, порт 1234), " +
+                    "Ищу сервер LLM (${LabNetwork.targetLabel(llmTarget)}, порты 1234/8080), " +
                         "режим: ${scanOptions.first { it.first == scanMode }.second.lowercase()}…"
                 )
             }
@@ -869,17 +908,18 @@ class LabActivity : BaseActivity() {
 
             val found = result.getOrThrow()
             if (found.isEmpty()) {
-                connStatus.text = "LM Studio не найден"
+                connStatus.text = "Сервер LLM не найден"
                 appendLog(
                     if (local) {
                         "Сервер не отвечает по адресу $enteredUrl. Проверь, что он " +
                             "запущен на телефоне, слушает нужный порт и открывает " +
                             "OpenAI API (/v1/models)."
                     } else {
-                        "Сервер не найден. Проверь: LM Studio → Developer → " +
-                            "«Serve on Local Network» включён, ПК и телефон в одной Wi-Fi-сети, " +
-                            "брандмауэр не блокирует порт 1234. Для кабеля: " +
-                            "adb reverse tcp:1234 tcp:1234. Если модель на телефоне — " +
+                        "Сервер не найден. Проверь: OpenAI-сервер запущен и слушает " +
+                            "порт 1234 (LM Studio) или 8080 (PocketPal); для LM Studio — " +
+                            "«Serve on Local Network» включён, ПК и телефон в одной " +
+                            "Wi-Fi-сети, брандмауэр не блокирует порты. Для кабеля: " +
+                            "adb reverse tcp:8080 tcp:8080. Если модель на телефоне — " +
                             "выбери режим «Локально (адрес из поля)»."
                     }
                 )

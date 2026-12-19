@@ -16,7 +16,7 @@ import java.net.Socket
 import java.net.URL
 
 /**
- * Поиск LM Studio.
+ * Поиск сервера LLM (LM Studio, PocketPal и другие OpenAI-совместимые серверы).
  *
  * Четыре режима ([ScanMode]):
  *  - [ScanMode.LOCAL] — проверяется ровно тот адрес, который введён в поле
@@ -49,6 +49,9 @@ object LlmDiscovery {
 
     private const val USB_HOST = "127.0.0.1"
 
+    /** Стандартные порты: 1234 — LM Studio, 8080 — PocketPal. */
+    private val DEFAULT_PORTS = listOf(1234, 8080)
+
     private val COMMON_HOSTS = listOf(
         "192.168.43.1",   // Android hotspot
         "192.168.42.129", // Linux hotspot
@@ -62,12 +65,13 @@ object LlmDiscovery {
     suspend fun scan(
         ctx: Context,
         mode: ScanMode = ScanMode.BOTH,
-        port: Int = 1234,
+        ports: List<Int> = DEFAULT_PORTS,
         timeoutMs: Int = 400,
         network: Network? = null,
         explicitUrl: String? = null,
         onProgress: (String) -> Unit = {}
     ): List<Found> = withContext(Dispatchers.IO) {
+        val scanPorts = ports.ifEmpty { listOf(1234) }
         if (mode == ScanMode.LOCAL) {
             return@withContext scanExplicit(explicitUrl, onProgress)
         }
@@ -93,10 +97,11 @@ object LlmDiscovery {
             return@withContext emptyList()
         }
 
+        val portsLabel = scanPorts.joinToString("/")
         val hint = when {
-            useUsb && useWifi -> "Проверяю USB и ${hosts.size - 1} адресов в локальной сети…"
-            useUsb -> "Проверяю USB (127.0.0.1)…"
-            else -> "Проверяю ${hosts.size} адресов в локальной сети…"
+            useUsb && useWifi -> "Проверяю USB и ${hosts.size - 1} адресов в локальной сети (порты $portsLabel)…"
+            useUsb -> "Проверяю USB (127.0.0.1, порты $portsLabel)…"
+            else -> "Проверяю ${hosts.size} адресов в локальной сети (порты $portsLabel)…"
         }
         onProgress(hint)
 
@@ -104,10 +109,12 @@ object LlmDiscovery {
         val semaphore = Semaphore(64)
 
         val found = coroutineScope {
-            hosts.map { host ->
-                async {
-                    semaphore.withPermit {
-                        probe(host, port, timeoutMs, host in gatewaySet, network)
+            hosts.flatMap { host ->
+                scanPorts.map { port ->
+                    async {
+                        semaphore.withPermit {
+                            probe(host, port, timeoutMs, host in gatewaySet, network)
+                        }
                     }
                 }
             }.awaitAll().filterNotNull()

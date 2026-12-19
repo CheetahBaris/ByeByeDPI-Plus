@@ -254,9 +254,12 @@
     <string name="lab_scan_btn">Sunucu bul</string>
     <string name="lab_check_btn">LLM\'yi kontrol et</string>
     <string name="lab_model_hint">Model</string>
-    <string name="lab_api_key_hint">API anahtarı (LM Studio için gerekmez)</string>
-    <string name="lab_conn_not_checked">LM Studio kontrol edilmedi</string>
-    <string name="lab_connection_hint">Wi-Fi üzerinden: LM Studio\'da «Serve on Local Network» seçeneğini aç, bilgisayar ve telefon aynı ağda olsun. Kablo üzerinden: adb reverse tcp:1234 tcp:1234, adres http://127.0.0.1:1234/v1, «Modele» — USB / yerel. Model telefondaysa — «Yerel (alandan adres)» modunu seç: yukarıda girilen adres olduğu gibi kontrol edilir (ör. http://localhost:1234/v1). Yalnızca IP:port girebilirsin — /v1 otomatik eklenir.</string>
+    <string name="lab_api_key_hint">API anahtarı (OpenRouter/OpenAI vb.; yerel sunucu için boş bırakın)</string>
+    <string name="lab_conn_not_checked">LLM sunucusu kontrol edilmedi</string>
+    <string name="lab_route_loopback">Rota: yerel — sunucu bu telefonda (ağ bağlayıcı gerekmez)</string>
+    <string name="lab_route_lan">Rota: yerel ağ (Wi-Fi)</string>
+    <string name="lab_route_wan">Rota: harici ağ (internet)</string>
+    <string name="lab_connection_hint">Her OpenAI uyumlu sunucu çalışır: LM Studio (port 1234), PocketPal (port 8080) veya bulut API. Wi-Fi üzerinden: sunucu yerel ağda dinlemeli (LM Studio\'da «Serve on Local Network»), bilgisayar ve telefon aynı ağda olmalı. Kablo üzerinden: adb reverse tcp:8080 tcp:8080 (veya tcp:1234 tcp:1234), adres http://127.0.0.1:8080/v1, «Modele» — USB / yerel. Model telefondaysa — «Yerel (alandan adres)» modunu seç. Yalnızca IP:port girebilirsin — /v1 otomatik eklenir.</string>
 
     <string name="lab_network_title">Ağ</string>
     <string name="lab_llm_network_hint">Modele (LM Studio) erişim şu ağ üzerinden</string>

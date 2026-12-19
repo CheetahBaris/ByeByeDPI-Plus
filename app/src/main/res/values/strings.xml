@@ -466,9 +466,12 @@
     <string name="lab_scan_btn">Найти сервер</string>
     <string name="lab_check_btn">Проверить LLM</string>
     <string name="lab_model_hint">Модель</string>
-    <string name="lab_api_key_hint">API-ключ (не нужен для LM Studio)</string>
-    <string name="lab_conn_not_checked">LM Studio не проверен</string>
-    <string name="lab_connection_hint">По Wi-Fi: в LM Studio включи «Serve on Local Network», ПК и телефон — в одной сети. По кабелю: adb reverse tcp:1234 tcp:1234, адрес http://127.0.0.1:1234/v1, «К модели» — USB / локально. Если модель запущена на самом телефоне — выбери режим «Локально (адрес из поля)»: проверяется ровно тот адрес, что указан выше (например, http://localhost:1234/v1). Можно ввести только IP:порт — /v1 добавится автоматически.</string>
+    <string name="lab_api_key_hint">API-ключ (OpenRouter/OpenAI и т.п.; для локального сервера — пусто)</string>
+    <string name="lab_conn_not_checked">Сервер LLM не проверен</string>
+    <string name="lab_route_loopback">Маршрут: локально — сервер на этом телефоне (привязка сети не нужна)</string>
+    <string name="lab_route_lan">Маршрут: локальная сеть (Wi-Fi)</string>
+    <string name="lab_route_wan">Маршрут: внешняя сеть (интернет)</string>
+    <string name="lab_connection_hint">Подойдёт любой OpenAI-совместимый сервер: LM Studio (порт 1234), PocketPal (порт 8080) или облачный API. По Wi-Fi: сервер должен слушать локальную сеть (в LM Studio — «Serve on Local Network»), ПК и телефон — в одной сети. По кабелю: adb reverse tcp:8080 tcp:8080 (или tcp:1234 tcp:1234), адрес http://127.0.0.1:8080/v1, «К модели» — USB / локально. Если модель запущена на самом телефоне — выбери режим «Локально (адрес из поля)»: проверяется ровно тот адрес, что указан выше. Можно ввести только IP:порт — /v1 добавится автоматически.</string>
 
     <string name="lab_network_title">Сеть</string>
     <string name="lab_llm_network_hint">К модели (LM Studio) ходить через</string>

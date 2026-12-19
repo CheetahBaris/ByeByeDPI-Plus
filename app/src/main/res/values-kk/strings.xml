@@ -254,9 +254,12 @@
     <string name="lab_scan_btn">Серверді табу</string>
     <string name="lab_check_btn">LLM-ді тексеру</string>
     <string name="lab_model_hint">Модель</string>
-    <string name="lab_api_key_hint">API-кілт (LM Studio үшін қажет емес)</string>
-    <string name="lab_conn_not_checked">LM Studio тексерілмеді</string>
-    <string name="lab_connection_hint">Wi-Fi арқылы: LM Studio-да «Serve on Local Network» қосыңыз, компьютер мен телефон бір желіде болсын. Кабель арқылы: adb reverse tcp:1234 tcp:1234, мекенжай http://127.0.0.1:1234/v1, «Модельге» — USB / жергілікті. Модель өзі телефонда болса — «Жергілікті (өрістен мекенжай)» режимін таңдаңыз: жоғарыда енгізілген мекенжай дәл тексеріледі (мыс. http://localhost:1234/v1). Тек IP:порт енгізуге болады — /v1 автоматты қосылады.</string>
+    <string name="lab_api_key_hint">API-кілт (OpenRouter/OpenAI т.б.; жергілікті сервер үшін — бос қалдырыңыз)</string>
+    <string name="lab_conn_not_checked">LLM сервері тексерілмеді</string>
+    <string name="lab_route_loopback">Маршрут: жергілікті — сервер осы телефонда (желі байланысы қажет емес)</string>
+    <string name="lab_route_lan">Маршрут: жергілікті желі (Wi-Fi)</string>
+    <string name="lab_route_wan">Маршрут: сыртқы желі (интернет)</string>
+    <string name="lab_connection_hint">Кез келген OpenAI-үйлесімді сервер жарайды: LM Studio (порт 1234), PocketPal (порт 8080) немесе бұлттық API. Wi-Fi арқылы: сервер жергілікті желіде тыңдауы тиіс (LM Studio — «Serve on Local Network»), компьютер мен телефон бір желіде болсын. Кабель арқылы: adb reverse tcp:8080 tcp:8080 (немесе tcp:1234 tcp:1234), мекенжай http://127.0.0.1:8080/v1, «Модельге» — USB / жергілікті. Модель өзі телефонда болса — «Жергілікті (өрістен мекенжай)» режимін таңдаңыз. Тек IP:порт енгізуге болады — /v1 автоматты қосылады.</string>
 
     <string name="lab_network_title">Желі</string>
     <string name="lab_llm_network_hint">Модельге (LM Studio) қалай қатынау</string>
