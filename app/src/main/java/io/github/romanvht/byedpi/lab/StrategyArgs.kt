@@ -21,12 +21,12 @@ object StrategyArgs {
     private val POS = Regex("""^-?\d+(?::\d+(?::\d+)?)?(?:\+[shn][a-z]*)?$""")
     private val TIMEOUT = Regex("""^\d+(?:\.\d+)?(?::\d+(?:\.\d+)?){0,3}$""")
 
-    private val WITH_ARG = setOf(
+    internal val WITH_ARG = setOf(
         'i', 'p', 'I', 'b', 'c', 'x', 'y', 'u', 'T', 'B', 'K', 'H', 'j', 'V',
         'R', 's', 'd', 'o', 'q', 'f', 't', 'O', 'l', 'Q', 'e', 'M', 'r', 'm',
         'a', 'g', 'W', 'C', 'A', 'n', 'L'
     )
-    private val FLAGS = setOf('N', 'X', 'U', 'E', 'F', 'S', 'Y', 'Z', 'D', 'J')
+    internal val FLAGS = setOf('N', 'X', 'U', 'E', 'F', 'S', 'Y', 'Z', 'D', 'J')
     private val FORBIDDEN = setOf('i', 'p', 'D', 'w', 'E', 'B', 'C')
 
     private val LONG = mapOf(
@@ -42,7 +42,7 @@ object StrategyArgs {
     )
 
     /** Длинные опции без короткой формы (OPT_* >= 256 в форке). */
-    private val LONG_FLAGS = setOf(
+    internal val LONG_FLAGS = setOf(
         "drop-quic", "quic-upgrade", "quic-rand", "host-cache", "rst"
     )
 
