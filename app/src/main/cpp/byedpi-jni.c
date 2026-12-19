@@ -10,6 +10,7 @@
 
 #include "byedpi/autottl.h"
 #include "byedpi/error.h"
+#include "byedpi/extend.h"
 #include "byedpi/params.h"
 #include "main.h"
 
@@ -184,7 +185,8 @@ Java_io_github_romanvht_byedpi_core_ByeDpiProxy_jniGetStats(JNIEnv *env, __attri
         "{\"running\":false,\"version\":\"" CIADPI_VERSION "\","
         "\"totalTcp\":0,\"totalUdp\":0,\"ipCacheCount\":0,"
         "\"hostCacheCount\":0,\"hostCacheHits\":0,"
-        "\"autoTtlCount\":0,\"autoTtlHits\":0,\"groups\":[]}";
+        "\"autoTtlCount\":0,\"autoTtlHits\":0,\"groups\":[],"
+        "\"advice\":{\"torst\":0,\"tls_err\":0,\"redirect\":0,\"connect\":0,\"ret\":0}}";
 
     pthread_mutex_lock(&proxy_mutex);
     int running = proxy_running;
@@ -203,7 +205,8 @@ Java_io_github_romanvht_byedpi_core_ByeDpiProxy_jniGetStats(JNIEnv *env, __attri
             "{\"running\":true,\"version\":\"" CIADPI_VERSION "\","
             "\"totalTcp\":0,\"totalUdp\":0,\"ipCacheCount\":0,"
             "\"hostCacheCount\":0,\"hostCacheHits\":0,"
-            "\"autoTtlCount\":0,\"autoTtlHits\":0,\"groups\":[]}";
+            "\"autoTtlCount\":0,\"autoTtlHits\":0,\"groups\":[],"
+            "\"advice\":{\"torst\":0,\"tls_err\":0,\"redirect\":0,\"connect\":0,\"ret\":0}}";
         return (*env)->NewStringUTF(env, starting_json);
     }
 
@@ -240,7 +243,11 @@ Java_io_github_romanvht_byedpi_core_ByeDpiProxy_jniGetStats(JNIEnv *env, __attri
         jb_append_json_str(&jb, dp->str ? dp->str : "");
         jb_append_raw(&jb, "}", 1u);
     }
-    jb_append_raw(&jb, "]}", 2u);
+    int adv[5];
+    advice_counts(adv);
+    jb_appendf(&jb, "],\"advice\":{\"torst\":%d,\"tls_err\":%d,\"redirect\":%d,"
+        "\"connect\":%d,\"ret\":%d}}",
+        adv[0], adv[1], adv[2], adv[3], adv[4]);
     params_unlock();
 
     jstring result;

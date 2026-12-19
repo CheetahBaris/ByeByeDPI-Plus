@@ -1829,6 +1829,7 @@ int main(int argc, char **argv)
         clear_params(cmd_line, argv);
         return status - 1;
     }
+    advice_reset();
     LOG(LOG_S, "listen address: %s:%d\n", 
         straddr(params.laddr).s, ntohs(params.laddr.in.sin_port));
     

@@ -32,6 +32,10 @@ int on_race_start(struct poolhd *pool, struct eval *client);
 
 void advice_summary(void);
 
+void advice_reset(void);
+
+void advice_counts(int out[5]);
+
 #ifdef __linux__
 static int protect(int conn_fd, const char *path);
 #else

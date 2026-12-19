@@ -822,6 +822,26 @@ void advice_summary(void)
         __atomic_load_n(&advice_n_ret, __ATOMIC_RELAXED));
 }
 
+/* ADVICE counter accessors: reset at engine start (the :native process survives
+ * restarts, so counters must be cleared per run) and snapshotted for JNI stats. */
+void advice_reset(void)
+{
+    __atomic_store_n(&advice_n_torst, 0, __ATOMIC_RELAXED);
+    __atomic_store_n(&advice_n_tls_err, 0, __ATOMIC_RELAXED);
+    __atomic_store_n(&advice_n_redirect, 0, __ATOMIC_RELAXED);
+    __atomic_store_n(&advice_n_connect, 0, __ATOMIC_RELAXED);
+    __atomic_store_n(&advice_n_ret, 0, __ATOMIC_RELAXED);
+}
+
+void advice_counts(int out[5])
+{
+    out[0] = __atomic_load_n(&advice_n_torst, __ATOMIC_RELAXED);
+    out[1] = __atomic_load_n(&advice_n_tls_err, __ATOMIC_RELAXED);
+    out[2] = __atomic_load_n(&advice_n_redirect, __ATOMIC_RELAXED);
+    out[3] = __atomic_load_n(&advice_n_connect, __ATOMIC_RELAXED);
+    out[4] = __atomic_load_n(&advice_n_ret, __ATOMIC_RELAXED);
+}
+
 
 int on_trigger(int type, struct poolhd *pool, struct eval *val, bool client_alive)
 {
