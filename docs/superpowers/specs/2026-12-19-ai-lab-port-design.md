@@ -26,6 +26,8 @@ Lab работает на полном функционале движка фо�
 3. Пресеты источника как дефолты: `lab_sites.txt`, `lab_strategies.txt` (LTE-winners) в посев
    кандидатов.
 4. Точки входа: меню MainActivity + кнопка в TestActivity (путь «встроенное не помогло»).
+5. Lab видит полный surface флагов движка форка: парсер стратегий, документация в промпте,
+   семейства/мутации (Part F) — иначе посев мёртв, а модель слепы к флагам форка.
 
 ## Non-goals
 
@@ -38,7 +40,7 @@ Lab работает на полном функционале движка фо�
 
 ## Approach
 
-Выбран: **порт Lab из источника 1:1 + 4 интеграционных дельты** (ADVICE-pipeline, богатый
+Выбран: **порт Lab из источника 1:1 + интеграционных дельты (без счёта: см. Parts A-G)** (ADVICE-pipeline, богатый
 пробер, рестайл UI, seeding `lab_strategies.txt`).
 
 Отклонённые альтернативы:
@@ -135,6 +137,70 @@ colors на API 31+, свой слой атрибутов (`appBg`, `appCardBg`,
   хардкод-ключей; Bearer только при непустом ключе; retry-лестница (полный → без optional →
   минимальный body) + circuit breaker как в источнике; SSE-стриминг и SessionCompactor — как в
   источнике.
+
+### F. Flag-vocabulary extension (builder-check ruling 1)
+
+Проблема: `StrategyArgs` источника знает только vocab ciadpi 17.3; все 24 строки форковского
+`proxytest_strategies.list` содержат новые флаги → посев мёртв на входе (parse reject), а LLM
+никогда не узнает о флагманских фичах форка. Лаборатория должна работать на полном surface
+движка (Intent: «весь функционал уже у нас есть»).
+
+- `StrategyArgs`: привести `WITH_ARG`/`FLAGS`/`LONG`/`FORBIDDEN` + ranges в `check()` к полной
+  getopt-таблице форка (источник истины: `options[]` + `help_text` в `main.c`). Добавить:
+  `-J/--hrr`; item `ret=N` в `-A`; `--tamper-window`; `--seg-delay pos:ms` (repeatable, pos
+  1..64, ms 1..5000, ≤8 entries); `--fix-seg ms` (1..2000); `--autottl`; `--tls-pad`;
+  `--drop-quic`; `--quic-rand`; `--quic-upgrade`; `--rst`; `--udp-ttl`; `--udp-pad`;
+  `--fake-data2`; `--udp-fake2`; `--disorder-ttl`. Host-cache-флаги: парсер терпит, но сиды/
+  семейства не генерируют — `NativeEngine.configuration` сам навешивает `--host-cache-file`.
+- `FORBIDDEN` recheck: source-набор (i p D w E B C) сверить с getopt-таблицей форка поletterно;
+  `-J` обязан быть разрешён; long-only OPT_* (≥256) не конфликтуют с буквами.
+- `PromptBuilder`: обновить hardcoded «Allowed:» список (~:357) + синтаксис новых флагов
+  (из help_text) — модель должна уметь предлагать -J/ret/tls-pad/seg-delay/fix-seg/QUIC.
+- `StrategyFamilies`: новые семейства/шаблоны — HRR (`-J` ad-hoc к SPLIT), RET-TRIGGER
+  (`-A ...,ret=N` ad-hoc к AUTO), TAMPER-WINDOW, SEG-DELAY, FIX-SEG (ad-hoc к SPLIT),
+  QUIC (`--drop-quic`/`--quic-rand`/`--quic-upgrade`), TLS-PAD (ad-hoc к SPLIT/TLSREC),
+  AUTO-TTL (ad-hoc к FAKE_TTL). CATALOG — пересортировать по robustness.
+- `StrategyMutations`: мутации с новыми флагами (jitter `seg-delay pos:ms`, sweep `ret=N`,
+  `-J` toggle на SPLIT-кандидатах).
+
+### G. Network handling (builder-check ruling 2: drop probe-side binding)
+
+Источник Lab умеет dual-network: `LabNetwork.bindAppProcess` + `NativeEngine.setNetwork` +
+EngineProtocol-слот — чтобы тестить cellular, пока LLM живёт на Wi-Fi. Форк этот пламбинг
+удалил (слот 9 занят GET_STATS). **Не восстанавливаем** — shared field-proven файлы
+(EngineProtocol/NativeSession/NativeEngine), marginal benefit.
+
+- Probe-движок следует дефолтной сети `:native`-процесса = текущая сеть телефона (тест на LTE
+  работает как есть).
+- LLM-сторона: `openConnection(llmNetwork)`-привязка остаётся (приложение-процесс, пламбинг
+  движка не нужен). Полевая комбинация «телефон тестирует LTE + LM Studio на десктопе»
+  закрывается `LlmDiscovery` adb-reverse режимом: `adb reverse tcp:1234 tcp:1234` → LLM по USB,
+  пробы по LTE. Облачные HTTPS-эндпоинты работают при любой сети.
+- UI: убрать тест-сетевые спиннеры/чекбокс bring-up (LabActivity + LabConfig `test_net`);
+  `llm_net` + LAN/USB-scan оставить.
+- Цена ошибки: нельзя форсировать тест в не-дефолтной сети при активной другой — обходится
+  переключением сети телефона; восстановление биндинга — отдельная задача при реальной нужде.
+
+### Cleartext (builder-check ruling 3)
+
+Манифест форка: `android:usesCleartextTraffic="true"` (решение источника, полевое). Причина:
+дефолт LM Studio `http://127.0.0.1:1234/v1`, adb-reverse, LAN-скан `http://<ip>:1234` — всё
+plaintext; targetSdk 34 по умолчанию cleartext блокирует → без этой строки вся LLM-половина
+Lab мертва на устройстве. Domain-scoped `network_security_config` не матчит произвольные LAN
+IP. Прочий трафик приложения — HTTPS/DoT/через прокси; форк не публикуется в Play.
+
+## Builder-check rulings (2026-12-19)
+
+1. **Flag vocabulary → Part F (in scope).** Дедлоей-посев + слепота Labs к флагам форка
+   противоречат Intent «весь функционал». Цена ошибки: объём работы, не user-facing harm.
+2. **Probe-side network binding → dropped (Part G).** Пламбинг удалён форком намеренно;
+   дефолтная маршрутизация + adb-reverse покрывают полевой сценарий; восстановление = риск
+   shared-файлов. Цена ошибки: нет форс-теста не-дефолтной сети (обход: переключить сеть).
+3. **Cleartext → app-wide `usesCleartextTraffic="true"`.** Иначе LLM-сторона мертва при
+   targetSdk 34. Цена ошибки: ослабление network posture всего приложения (принято: трафик
+   приложения и так HTTPS/DoT, форк не в Play).
+4. websearch недоступен (HTTP 403, повторно) — контракт LLM-API берём из обкатанного
+   `LlmClient` источника как из первоисточника.
 
 ## Constraints
 
