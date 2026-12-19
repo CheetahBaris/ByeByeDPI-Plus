@@ -47,7 +47,12 @@ jobs:
           java-version: "21"
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          # v3 по умолчанию просил деприкейченный пакет `tools` — он больше не
+          # выдаётся Google («Failed to find package 'tools'»). v4 чинит дефолт;
+          # пакеты перечислены явно под проект (compileSdk 36, ndkVersion 27.3).
+          packages: platforms;android-36 build-tools;36.0.0 ndk;27.3.13750724
 
       - name: Verify signing secrets
         env:
