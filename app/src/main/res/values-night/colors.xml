@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark theme: light stroke, card backgrounds slightly lighter than the window. -->
+    <color name="lab_card_stroke">#33FFFFFF</color>
+    <color name="lab_journal_bg">#FF242429</color>
+    <color name="lab_hero_bg">#225976DF</color>
+</resources>

@@ -242,4 +242,104 @@
     <string name="file_picker_unavailable">Cihazda sistem dosya seçicisi yok. Devam etmek için uygulamaya dosya erişimi verin.</string>
     <string name="grant_access">Erişim ver</string>
     <string name="storage_access_not_granted">Dosya erişimi verilmedi</string>
+    <!-- AI Lab (strateji seçimi) -->
+    <string name="ai_lab">AI strateji seçimi</string>
+    <string name="lab_subtitle">Mobil ağ • 1081 portunda ayrı motor</string>
+    <string name="lab_status_ready">Başlatılmaya hazır</string>
+    <string name="lab_best_none">En iyi: —</string>
+
+    <string name="lab_connection_title">LLM bağlantısı (LM Studio / OpenAI API)</string>
+    <string name="lab_base_url_hint">API adresi (IP:port veya tam URL)</string>
+    <string name="lab_scan_mode_hint">Sunucu nasıl bulunacak</string>
+    <string name="lab_scan_btn">Sunucu bul</string>
+    <string name="lab_check_btn">LLM\'yi kontrol et</string>
+    <string name="lab_model_hint">Model</string>
+    <string name="lab_api_key_hint">API anahtarı (LM Studio için gerekmez)</string>
+    <string name="lab_conn_not_checked">LM Studio kontrol edilmedi</string>
+    <string name="lab_connection_hint">Wi-Fi üzerinden: LM Studio\'da «Serve on Local Network» seçeneğini aç, bilgisayar ve telefon aynı ağda olsun. Kablo üzerinden: adb reverse tcp:1234 tcp:1234, adres http://127.0.0.1:1234/v1, «Modele» — USB / yerel. Model telefondaysa — «Yerel (alandan adres)» modunu seç: yukarıda girilen adres olduğu gibi kontrol edilir (ör. http://localhost:1234/v1). Yalnızca IP:port girebilirsin — /v1 otomatik eklenir.</string>
+
+    <string name="lab_network_title">Ağ</string>
+    <string name="lab_llm_network_hint">Modele (LM Studio) erişim şu ağ üzerinden</string>
+    <string name="lab_show_networks_btn">Ağları göster</string>
+    <string name="lab_network_hint">Siteler telefonun ağı üzerinden kontrol edilir. Model için LM Studio\'ya erişilebilen ağı seç: Wi-Fi\'da bilgisayar ve telefon aynı ağda; kabloda USB veya yukarıdaki adres. «Wi-Fi yardımcı»/mobil veriye otomatik geçişi kapat, yoksa sistem trafiği kendiliğinden yönlendirebilir.</string>
+
+    <string name="lab_params_title">Seçim parametreleri</string>
+    <string name="lab_rounds">Tur</string>
+    <string name="lab_repeats">Tekrar</string>
+    <string name="lab_timeout">Zaman aşımı, sn</string>
+    <string name="lab_candidates">Aday</string>
+    <string name="lab_patience">İyileşme olmadan dur</string>
+    <string name="lab_concurrency">Eş zamanlı</string>
+    <string name="lab_max_tokens">Yanıt, token</string>
+    <string name="lab_context_tokens">Bağlam</string>
+    <string name="lab_llm_timeout">LLM yanıtı, sn</string>
+    <string name="lab_llm_timeout_hint">Modelin yanıtını ne kadar bekleyeceğin. Telefondaki yerel model için 300–900 sn gerekebilir.</string>
+    <string name="lab_auto_apply">En iyi stratejiyi otomatik uygula</string>
+    <string name="lab_reuse_baseline">Baseline\'ı turlar arasında yeniden kullan</string>
+    <string name="lab_params_hint">Başlatmadan önce uygulamanın ana VPN/Proxy\'sini durdur: laboratuvar 1081 portunda ayrı bir motor başlatır.</string>
+
+    <string name="lab_sites_title">Kontrol edilecek siteler</string>
+    <string name="lab_pick_sites_btn">Site paketleri seç</string>
+    <string name="lab_use_own_sites">Alandaki kendi sitelerimi ekle</string>
+    <string name="lab_own_sites_hint">Kendi sitelerin (her satıra bir tane)</string>
+    <string name="lab_sites_summary">Paket: %1$d · paketteki site: %2$d · kendi: %3$d</string>
+    <string name="lab_sites_summary_empty">Hiçbir şey seçilmedi: seçim başlamaz</string>
+    <string name="lab_sites_hint">Paketler yukarıdaki butonla seçilir (hiçbiri de seçilmeyebilir). Alandaki metin yalnızca «Kendi sitelerimi ekle» işaretliyse çalışmaya katılır. # — yorum.</string>
+    <string name="lab_presets_title">Site paketleri</string>
+    <string name="lab_presets_clear">Tümünü kaldır</string>
+
+    <string name="lab_strategies_title">Başlangıç stratejileri</string>
+    <string name="lab_use_base_strategies">Uygulama veritabanından seç</string>
+    <string name="lab_use_base_strategies_hint">İlk tur gömülü strateji listesini (proxytest_strategies.list, 24 satır) çalıştırır, ardından en iyi «Aday»lar LLM\'ye gider. İşarek bir sonraki başlatmaya kadar açık kalır.</string>
+    <string name="lab_use_own_strategies">Alandaki kendi stratejilerim</string>
+    <string name="lab_strategies_hint">ciadpi sözdizimi. Megafon/LTE galibi: -X -I 0.0.0.0 -s1+s -d3+s -o2 -r-5+se -a1. Alandaki satırlar yalnızca «Kendi stratejilerim» işaretliyse katılır.</string>
+
+    <string name="lab_api_params_title">LLM isteği parametreleri (OpenAI API)</string>
+    <string name="lab_api_params_hint">İşaretsiz — parametre gönderilmez. Sunucu alanı bilmiyorsa istek otomatik olarak isteğe bağlı parametresiz tekrarlanır.</string>
+    <string name="lab_param_temperature">temperature</string>
+    <string name="lab_param_top_p">top_p</string>
+    <string name="lab_param_presence">presence_penalty</string>
+    <string name="lab_param_frequency">frequency_penalty</string>
+    <string name="lab_param_seed">seed</string>
+    <string name="lab_param_reasoning">reasoning_effort</string>
+    <string name="lab_param_service_tier">service_tier</string>
+    <string name="lab_param_stop">stop</string>
+    <string name="lab_param_user">user</string>
+    <string name="lab_param_response_json">response_format = json_object</string>
+    <string name="lab_param_stream">stream (akan yanıt)</string>
+
+    <string name="lab_system_prompt_title">Sistem istemi</string>
+    <string name="lab_system_prompt_use">Sistem istemini gönder</string>
+    <string name="lab_use_session">Tek oturumda çalış</string>
+    <string name="lab_use_session_hint">Kurallar, sistem istemi ve bilgi tabanı yalnızca ilk istekte gönderilir. Sonraki turlarda model sohbet geçmişini ve turun yeni verilerini alır. Bağlam dolduğunda eski geçmiş otomatik olarak özete sıkıştırılır.</string>
+    <string name="lab_system_prompt_hint">Model için temel kurallar: rol, ciadpi sözdizimi, tanı. JSON şeması yanıtın ayrıştırılabilir kalması için otomatik eklenir. İşaret kaldırılırsa bu kurallar gönderilmez.</string>
+    <string name="lab_kb_title">LLM için bilgi tabanı</string>
+    <string name="lab_kb_use">Bilgi tabanını sistem isteminde gönder</string>
+    <string name="lab_kb_hint">Bu metin sistem mesajına eklenir. Sözdizimi, tanı ve JSON şeması zaten istemde var — burada yalnızca ağanla ilgili gözlemler olur. Alan boşsa veya işaret kaldırılmışsa taban gönderilmez.</string>
+    <string name="lab_prompt_budget">İstem: ~%1$d token (sistem ~%2$d + taban ~%3$d) · yanıt ≤%4$d · bağlam %5$d. Tur verileri üstüne eklenir.</string>
+    <string name="lab_expand_btn">Genişlet</string>
+    <string name="lab_reset_btn">Sıfırla</string>
+    <string name="lab_done_btn">Bitti</string>
+    <string name="lab_cancel_btn">İptal</string>
+    <string name="lab_close_btn">Kapat</string>
+
+    <string name="lab_notif_channel">AI strateji seçimi</string>
+    <string name="lab_notif_channel_desc">Seçim ilerlemesi, tur ve en iyi strateji</string>
+    <string name="lab_notif_title">AI seçimi sürüyor</string>
+    <string name="lab_notif_done_title">AI seçimi tamamlandı</string>
+    <string name="lab_notif_stop">Durdur</string>
+
+    <string name="lab_start_btn">Başlat</string>
+    <string name="lab_stop_btn">Durdur</string>
+    <string name="lab_hide_btn">Gizle</string>
+    <string name="lab_show_btn">Göster</string>
+    <string name="lab_apply_btn">Uygula</string>
+    <string name="lab_top_btn">En iyi</string>
+    <string name="lab_report_btn">Günlükler</string>
+    <string name="lab_logs_title">Çalışma günlükleri</string>
+    <string name="lab_copy_btn">Kopyala</string>
+    <string name="lab_share_btn">Paylaş</string>
+    <string name="lab_copy_done">Günlükler panoya kopyalandı</string>
+    <string name="lab_logs_empty">Henüz günlük yok — bir seçim çalıştır.</string>
+    <string name="lab_clear_btn">Temizle</string>
 </resources>

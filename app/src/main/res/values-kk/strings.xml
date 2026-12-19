@@ -242,4 +242,104 @@
     <string name="file_picker_unavailable">Құрылғыда жүйелік файл таңдау құралы жоқ. Жалғастыру үшін қолданбаға файлдарға рұқсат беріңіз.</string>
     <string name="grant_access">Рұқсат беру</string>
     <string name="storage_access_not_granted">Файлдарға рұқсат берілмеді</string>
+    <!-- AI Lab (стратегия таңдау) -->
+    <string name="ai_lab">AI стратегия таңдау</string>
+    <string name="lab_subtitle">Мобильді желі • 1081 портында жеке қозғалтқыш</string>
+    <string name="lab_status_ready">Іске қосуға дайын</string>
+    <string name="lab_best_none">Үздігі: —</string>
+
+    <string name="lab_connection_title">LLM қосылымы (LM Studio / OpenAI API)</string>
+    <string name="lab_base_url_hint">API мекенжайы (IP:порт немесе толық URL)</string>
+    <string name="lab_scan_mode_hint">Серверді қалай іздеу</string>
+    <string name="lab_scan_btn">Серверді табу</string>
+    <string name="lab_check_btn">LLM-ді тексеру</string>
+    <string name="lab_model_hint">Модель</string>
+    <string name="lab_api_key_hint">API-кілт (LM Studio үшін қажет емес)</string>
+    <string name="lab_conn_not_checked">LM Studio тексерілмеді</string>
+    <string name="lab_connection_hint">Wi-Fi арқылы: LM Studio-да «Serve on Local Network» қосыңыз, компьютер мен телефон бір желіде болсын. Кабель арқылы: adb reverse tcp:1234 tcp:1234, мекенжай http://127.0.0.1:1234/v1, «Модельге» — USB / жергілікті. Модель өзі телефонда болса — «Жергілікті (өрістен мекенжай)» режимін таңдаңыз: жоғарыда енгізілген мекенжай дәл тексеріледі (мыс. http://localhost:1234/v1). Тек IP:порт енгізуге болады — /v1 автоматты қосылады.</string>
+
+    <string name="lab_network_title">Желі</string>
+    <string name="lab_llm_network_hint">Модельге (LM Studio) қалай қатынау</string>
+    <string name="lab_show_networks_btn">Желілерді көрсету</string>
+    <string name="lab_network_hint">Сайттар телефон желісі арқылы тексеріледі. Модель үшін LM Studio-ға қатынауға болатын желіні таңдаңыз: Wi-Fi-да компьютер мен телефон бір желіде; кабельде — USB немесе жоғарыдағы мекенжай. «Wi-Fi көмекші»/мобильді деректерге автоауысуды өшіріңіз, әйтпесе жүйе трафикті өздігінен ауыстыруы мүмкін.</string>
+
+    <string name="lab_params_title">Таңдау параметрлері</string>
+    <string name="lab_rounds">Раунд</string>
+    <string name="lab_repeats">Қайталау</string>
+    <string name="lab_timeout">Таймаут, с</string>
+    <string name="lab_candidates">Үміткерлер</string>
+    <string name="lab_patience">Жақсармағанда тоқтату</string>
+    <string name="lab_concurrency">Параллель</string>
+    <string name="lab_max_tokens">Жауап, токен</string>
+    <string name="lab_context_tokens">Контекст</string>
+    <string name="lab_llm_timeout">LLM жауабы, с</string>
+    <string name="lab_llm_timeout_hint">Модель жауабын қанша күту. Телефондағы жергілікті модельге 300–900 с қажет болуы мүмкін.</string>
+    <string name="lab_auto_apply">Үздік стратегияны автоматты қолдану</string>
+    <string name="lab_reuse_baseline">Baseline-ды раундтар арасында қайта пайдалану</string>
+    <string name="lab_params_hint">Іске қоспас бұрын қосымшаның негізгі VPN/Proxy-сын тоқтатыңыз: зертхана 1081 портында жеке қозғалтқыш іске қосады.</string>
+
+    <string name="lab_sites_title">Тексерілетін сайттар</string>
+    <string name="lab_pick_sites_btn">Сайттар жиынтыгін таңдау</string>
+    <string name="lab_use_own_sites">Өз сайттарыңызды төменгі өрістен қосу</string>
+    <string name="lab_own_sites_hint">Өз сайттарыңыз (әр жолға бір)</string>
+    <string name="lab_sites_summary">Жиынтык: %1$d · жиынтыктағы сайт: %2$d · өз: %3$d</string>
+    <string name="lab_sites_summary_empty">Ештеңе таңдалмады: таңдау іске қосылмайды</string>
+    <string name="lab_sites_hint">Жиынтыктар жоғарыдағы батырманы таңдау арқылы (ешқандай таңдамауға да болады). Төменгі өрістегі мәтін тек «Өз сайттарын қосу» қосылғанда қатысады. # — түсініктеме.</string>
+    <string name="lab_presets_title">Сайттар жиынтыктары</string>
+    <string name="lab_presets_clear">Бәрін алу</string>
+
+    <string name="lab_strategies_title">Бастапқы стратегиялар</string>
+    <string name="lab_use_base_strategies">Қосымша дерекбазасынан таңдау</string>
+    <string name="lab_use_base_strategies_hint">Бірінші раунд кірістірілген стратегиялар тізімін (proxytest_strategies.list, 24 жол) іске қосады, содан кейін үздік «Үміткерлер» LLM-ге жіберіледі. Белгі келесі іске қосылғанша қосылы қалады.</string>
+    <string name="lab_use_own_strategies">Өз стратегияңызды өрістен</string>
+    <string name="lab_strategies_hint">ciadpi синтаксисі. Мегафон/LTE жеңімпазы: -X -I 0.0.0.0 -s1+s -d3+s -o2 -r-5+se -a1. Өрістегі жолдар тек «Өз стратегиялар» қосылғанда қатысады.</string>
+
+    <string name="lab_api_params_title">LLM сұрауы параметрлері (OpenAI API)</string>
+    <string name="lab_api_params_hint">Белгі алынған — параметр жіберілмейді. Сервер өрісті білмесе, сұрау міндетті емес параметрлерсіз автоматты қайталанады.</string>
+    <string name="lab_param_temperature">temperature</string>
+    <string name="lab_param_top_p">top_p</string>
+    <string name="lab_param_presence">presence_penalty</string>
+    <string name="lab_param_frequency">frequency_penalty</string>
+    <string name="lab_param_seed">seed</string>
+    <string name="lab_param_reasoning">reasoning_effort</string>
+    <string name="lab_param_service_tier">service_tier</string>
+    <string name="lab_param_stop">stop</string>
+    <string name="lab_param_user">user</string>
+    <string name="lab_param_response_json">response_format = json_object</string>
+    <string name="lab_param_stream">stream (ағынды жауап)</string>
+
+    <string name="lab_system_prompt_title">Жүйелік prompt</string>
+    <string name="lab_system_prompt_use">Жүйелік prompt жіберу</string>
+    <string name="lab_use_session">Бір сессияда жұмыс істеу</string>
+    <string name="lab_use_session_hint">Ережелер, жүйелік prompt және білім базасы тек бірінші сұрауда жіберіледі. Келесі раундтарда модель әңгіме тарихын және раундтың жаңа деректерін алады. Контекст толғанда ескі тарих автоматты түрде қорытындыға сығылады.</string>
+    <string name="lab_system_prompt_hint">Модель үшін негізгі ережелер: рөл, ciadpi синтаксисі, диагностика. JSON схемасы жауап талданатын болу үшін автоматты қосылады. Белгі алынса, бұл ережелер жіберілмейді.</string>
+    <string name="lab_kb_title">LLM үшін білім базасы</string>
+    <string name="lab_kb_use">Білім базасын жүйелік prompt-та жіберу</string>
+    <string name="lab_kb_hint">Бұл мәтін жүйелік хабарламаға қосылады. Синтаксис, диагностика және JSON схемасы prompt-та бар — мұнда тек желіңіз туралы бақылаулар. Өріс бос немесе белгі алынған болса, база жіберілмейді.</string>
+    <string name="lab_prompt_budget">Prompt: ~%1$d токен (жүйелік ~%2$d + база ~%3$d) · жауап ≤%4$d · контекст %5$d. Раунд деректері үстіңізге қосылады.</string>
+    <string name="lab_expand_btn">Кеңейту</string>
+    <string name="lab_reset_btn">Қалпына келтіру</string>
+    <string name="lab_done_btn">Дайын</string>
+    <string name="lab_cancel_btn">Болдырмау</string>
+    <string name="lab_close_btn">Жабу</string>
+
+    <string name="lab_notif_channel">AI стратегия таңдау</string>
+    <string name="lab_notif_channel_desc">Таңдау барысы, раунд және үздік стратегия</string>
+    <string name="lab_notif_title">AI таңдау жүруде</string>
+    <string name="lab_notif_done_title">AI таңдау аяқталды</string>
+    <string name="lab_notif_stop">Тоқтату</string>
+
+    <string name="lab_start_btn">Бастау</string>
+    <string name="lab_stop_btn">Тоқтату</string>
+    <string name="lab_hide_btn">Жасыру</string>
+    <string name="lab_show_btn">Көрсету</string>
+    <string name="lab_apply_btn">Қолдану</string>
+    <string name="lab_top_btn">Үздік</string>
+    <string name="lab_report_btn">Журналдар</string>
+    <string name="lab_logs_title">Іске қосу журналдары</string>
+    <string name="lab_copy_btn">Көшіру</string>
+    <string name="lab_share_btn">Бөлісу</string>
+    <string name="lab_copy_done">Журналдар буферге көшірілді</string>
+    <string name="lab_logs_empty">Журнал жоқ — таңдауды іске қосыңыз.</string>
+    <string name="lab_clear_btn">Тазалау</string>
 </resources>

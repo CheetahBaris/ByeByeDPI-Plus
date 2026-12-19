@@ -5,6 +5,12 @@
     tools:context=".activities.MainActivity">
 
     <item
+        android:id="@+id/action_ai_lab"
+        android:orderInCategory="0"
+        android:title="@string/ai_lab"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/action_appearance"
         android:orderInCategory="0"
         android:icon="@drawable/ic_palette"

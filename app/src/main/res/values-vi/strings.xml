@@ -243,4 +243,104 @@
     <string name="file_picker_unavailable">Thiết bị không có trình chọn tệp hệ thống. Hãy cấp quyền truy cập tệp cho ứng dụng để tiếp tục.</string>
     <string name="grant_access">Cấp quyền</string>
     <string name="storage_access_not_granted">Chưa cấp quyền truy cập tệp</string>
+    <!-- AI Lab (chọn chiến lược) -->
+    <string name="ai_lab">Chọn chiến lược AI</string>
+    <string name="lab_subtitle">Mạng di động • engine riêng cổng 1081</string>
+    <string name="lab_status_ready">Sẵn sàng khởi chạy</string>
+    <string name="lab_best_none">Tốt nhất: —</string>
+
+    <string name="lab_connection_title">Kết nối LLM (LM Studio / OpenAI API)</string>
+    <string name="lab_base_url_hint">Địa chỉ API (IP:cổng hoặc URL đầy đủ)</string>
+    <string name="lab_scan_mode_hint">Cách tìm server</string>
+    <string name="lab_scan_btn">Tìm server</string>
+    <string name="lab_check_btn">Kiểm tra LLM</string>
+    <string name="lab_model_hint">Model</string>
+    <string name="lab_api_key_hint">API key (không cần cho LM Studio)</string>
+    <string name="lab_conn_not_checked">LM Studio chưa được kiểm tra</string>
+    <string name="lab_connection_hint">Qua Wi-Fi: bật «Serve on Local Network» trong LM Studio, máy tính và điện thoại cùng mạng. Qua cáp: adb reverse tcp:1234 tcp:1234, địa chỉ http://127.0.0.1:1234/v1, «Đến model» — USB / cục bộ. Nếu model chạy trên chính điện thoại — chọn chế độ «Cục bộ (địa chỉ từ ô)»: sẽ kiểm tra đúng địa chỉ đã nhập ở trên (ví dụ http://localhost:1234/v1). Có thể chỉ nhập IP:cổng — /v1 sẽ tự thêm.</string>
+
+    <string name="lab_network_title">Mạng</string>
+    <string name="lab_llm_network_hint">Đi tới model (LM Studio) qua</string>
+    <string name="lab_show_networks_btn">Hiện mạng</string>
+    <string name="lab_network_hint">Các site được kiểm tra qua mạng của điện thoại. Với model, hãy chọn mạng truy cập được LM Studio: qua Wi-Fi — máy tính và điện thoại cùng mạng; qua cáp — USB hoặc địa chỉ ở trên. Tắt «Wi-Fi assistant»/tự chuyển sang dữ liệu di động, nếu không hệ thống có thể tự đổi hướng lưu lượng.</string>
+
+    <string name="lab_params_title">Tham số chọn lọc</string>
+    <string name="lab_rounds">Vòng</string>
+    <string name="lab_repeats">Lặp lại</string>
+    <string name="lab_timeout">Thời gian chờ, giây</string>
+    <string name="lab_candidates">Ứng viên</string>
+    <string name="lab_patience">Dừng khi không cải thiện</string>
+    <string name="lab_concurrency">Song song</string>
+    <string name="lab_max_tokens">Phản hồi, token</string>
+    <string name="lab_context_tokens">Ngữ cảnh</string>
+    <string name="lab_llm_timeout">Phản hồi LLM, giây</string>
+    <string name="lab_llm_timeout_hint">Thời gian chờ phản hồi model. Model cục bộ trên điện thoại có thể cần 300–900 giây.</string>
+    <string name="lab_auto_apply">Tự động áp dụng chiến lược tốt nhất</string>
+    <string name="lab_reuse_baseline">Tái sử dụng baseline giữa các vòng</string>
+    <string name="lab_params_hint">Trước khi chạy, hãy tắt VPN/Proxy chính của app: phòng thí nghiệm khởi động engine riêng trên cổng 1081.</string>
+
+    <string name="lab_sites_title">Sites để kiểm tra</string>
+    <string name="lab_pick_sites_btn">Chọn bộ site</string>
+    <string name="lab_use_own_sites">Thêm site riêng từ ô bên dưới</string>
+    <string name="lab_own_sites_hint">Site riêng (mỗi dòng một site)</string>
+    <string name="lab_sites_summary">Bộ: %1$d · site từ bộ: %2$d · riêng: %3$d</string>
+    <string name="lab_sites_summary_empty">Chưa chọn gì: việc chọn sẽ không chạy</string>
+    <string name="lab_sites_hint">Bộ được chọn bằng nút ở trên (có thể không chọn bộ nào). Văn bản trong ô bên dưới chỉ tham gia khi bật «Thêm site riêng». # — chú thích.</string>
+    <string name="lab_presets_title">Bộ site</string>
+    <string name="lab_presets_clear">Bỏ hết</string>
+
+    <string name="lab_strategies_title">Chiến lược khởi đầu</string>
+    <string name="lab_use_base_strategies">Chọn từ cơ sở dữ liệu app</string>
+    <string name="lab_use_base_strategies_hint">Vòng đầu chạy danh sách chiến lược tích hợp (proxytest_strategies.list, 24 dòng), sau đó top «Ứng viên» gửi cho LLM._mark tự giữ đến lần chạy sau.</string>
+    <string name="lab_use_own_strategies">Chiến lược riêng từ ô</string>
+    <string name="lab_strategies_hint">Cú pháp ciadpi. Chiến lược thắng trên Megafon/LTE: -X -I 0.0.0.0 -s1+s -d3+s -o2 -r-5+se -a1. Các dòng trong ô chỉ tham gia khi bật «Chiến lược riêng».</string>
+
+    <string name="lab_api_params_title">Tham số request LLM (OpenAI API)</string>
+    <string name="lab_api_params_hint">Bỏ mark — tham số không được gửi. Nếu server không biết trường, request tự động lặp lại không có tham số tùy chọn.</string>
+    <string name="lab_param_temperature">temperature</string>
+    <string name="lab_param_top_p">top_p</string>
+    <string name="lab_param_presence">presence_penalty</string>
+    <string name="lab_param_frequency">frequency_penalty</string>
+    <string name="lab_param_seed">seed</string>
+    <string name="lab_param_reasoning">reasoning_effort</string>
+    <string name="lab_param_service_tier">service_tier</string>
+    <string name="lab_param_stop">stop</string>
+    <string name="lab_param_user">user</string>
+    <string name="lab_param_response_json">response_format = json_object</string>
+    <string name="lab_param_stream">stream (phản hồi theo luồng)</string>
+
+    <string name="lab_system_prompt_title">System prompt</string>
+    <string name="lab_system_prompt_use">Gửi system prompt</string>
+    <string name="lab_use_session">Làm việc trong một phiên</string>
+    <string name="lab_use_session_hint">Quy tắc, system prompt và cơ sở tri thức chỉ được gửi trong request đầu. Các vòng sau model nhận lịch sử hội thoại và dữ liệu mới của vòng. Khi ngữ cảnh tràn, lịch sử cũ tự động nén thành tóm tắt.</string>
+    <string name="lab_system_prompt_hint">Quy tắc cốt lõi cho model: vai trò, cú pháp ciadpi, chẩn đoán. Schema JSON tự động thêm vào để phản hồi còn parse được. Nếu bỏ mark, các quy tắc này không gửi.</string>
+    <string name="lab_kb_title">Cơ sở tri thức cho LLM</string>
+    <string name="lab_kb_use">Gửi cơ sở tri thức trong system prompt</string>
+    <string name="lab_kb_hint">Văn bản này được thêm vào tin nhắn hệ thống. Cú pháp, chẩn đoán và schema JSON đã có trong prompt — ở đây chỉ có ghi nhận về mạng của bạn. Nếu ô trống hoặc bỏ mark, cơ sở không gửi.</string>
+    <string name="lab_prompt_budget">Prompt: ~%1$d token (hệ thống ~%2$d + cơ sở ~%3$d) · phản hồi ≤%4$d · ngữ cảnh %5$d. Dữ liệu vòng sẽ thêm vào bên trên.</string>
+    <string name="lab_expand_btn">Mở rộng</string>
+    <string name="lab_reset_btn">Đặt lại</string>
+    <string name="lab_done_btn">Xong</string>
+    <string name="lab_cancel_btn">Hủy</string>
+    <string name="lab_close_btn">Đóng</string>
+
+    <string name="lab_notif_channel">Chọn chiến lược AI</string>
+    <string name="lab_notif_channel_desc">Tiến trình chọn, vòng và chiến lược tốt nhất</string>
+    <string name="lab_notif_title">Đang chọn AI</string>
+    <string name="lab_notif_done_title">Chọn AI đã hoàn tất</string>
+    <string name="lab_notif_stop">Dừng</string>
+
+    <string name="lab_start_btn">Bắt đầu</string>
+    <string name="lab_stop_btn">Dừng</string>
+    <string name="lab_hide_btn">Ẩn</string>
+    <string name="lab_show_btn">Hiện</string>
+    <string name="lab_apply_btn">Áp dụng</string>
+    <string name="lab_top_btn">Top</string>
+    <string name="lab_report_btn">Nhật ký</string>
+    <string name="lab_logs_title">Nhật ký chạy</string>
+    <string name="lab_copy_btn">Sao chép</string>
+    <string name="lab_share_btn">Chia sẻ</string>
+    <string name="lab_copy_done">Nhật ký đã sao chép vào clipboard</string>
+    <string name="lab_logs_empty">Chưa có nhật ký — hãy chạy một lần chọn.</string>
+    <string name="lab_clear_btn">Xóa</string>
 </resources>

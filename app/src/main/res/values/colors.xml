@@ -38,4 +38,8 @@
     <color name="m3_dark_amber_soft">#29F59E0B</color>
     <color name="m3_dark_tg">#38BDF8</color>
     <color name="m3_dark_tg_soft">#2938BDF8</color>
+    <!-- AI Lab: карточки, журнал и hero-фон (Part G: probe-side сети нет) -->
+    <color name="lab_card_stroke">#22000000</color>
+    <color name="lab_journal_bg">#FFFFFFFF</color>
+    <color name="lab_hero_bg">#0D5976DF</color>
 </resources>

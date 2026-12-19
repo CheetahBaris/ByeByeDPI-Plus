@@ -454,4 +454,104 @@
     <string name="appearance_preview_label">Live preview</string>
     <string name="power_pill_connect">Connect</string>
     <string name="power_pill_connected">Connected</string>
+    <!-- AI Lab (strategy selection) -->
+    <string name="ai_lab">AI strategy selection</string>
+    <string name="lab_subtitle">Mobile network • separate engine on port 1081</string>
+    <string name="lab_status_ready">Ready to start</string>
+    <string name="lab_best_none">Best: —</string>
+
+    <string name="lab_connection_title">LLM connection (LM Studio / OpenAI API)</string>
+    <string name="lab_base_url_hint">API address (IP:port or full URL)</string>
+    <string name="lab_scan_mode_hint">How to find the server</string>
+    <string name="lab_scan_btn">Find server</string>
+    <string name="lab_check_btn">Check LLM</string>
+    <string name="lab_model_hint">Model</string>
+    <string name="lab_api_key_hint">API key (not needed for LM Studio)</string>
+    <string name="lab_conn_not_checked">LM Studio not checked</string>
+    <string name="lab_connection_hint">Over Wi-Fi: enable «Serve on Local Network» in LM Studio, PC and phone on the same network. Over cable: adb reverse tcp:1234 tcp:1234, address http://127.0.0.1:1234/v1, «To model» — USB / local. If the model runs on the phone itself — choose «Local (address from field)»: exactly the address entered above is checked (e.g. http://localhost:1234/v1). You can enter only IP:port — /v1 will be added automatically.</string>
+
+    <string name="lab_network_title">Network</string>
+    <string name="lab_llm_network_hint">Route to the model (LM Studio) via</string>
+    <string name="lab_show_networks_btn">Show networks</string>
+    <string name="lab_network_hint">Sites are checked over the phone network. For the model, pick the network that reaches LM Studio: over Wi-Fi — PC and phone on the same network; over cable — USB or the address above. Disable «Wi-Fi assistant»/auto-switch to mobile data, otherwise the system may reroute traffic itself.</string>
+
+    <string name="lab_params_title">Selection parameters</string>
+    <string name="lab_rounds">Rounds</string>
+    <string name="lab_repeats">Repeats</string>
+    <string name="lab_timeout">Timeout, s</string>
+    <string name="lab_candidates">Candidates</string>
+    <string name="lab_patience">Stop without improvement</string>
+    <string name="lab_concurrency">Concurrent</string>
+    <string name="lab_max_tokens">Response, tokens</string>
+    <string name="lab_context_tokens">Context</string>
+    <string name="lab_llm_timeout">LLM response, s</string>
+    <string name="lab_llm_timeout_hint">How long to wait for the model. A local model on the phone may need 300–900 s.</string>
+    <string name="lab_auto_apply">Apply the best strategy automatically</string>
+    <string name="lab_reuse_baseline">Reuse baseline between rounds</string>
+    <string name="lab_params_hint">Before starting, stop the app\'s main VPN/Proxy: the lab runs a separate engine on port 1081.</string>
+
+    <string name="lab_sites_title">Sites to check</string>
+    <string name="lab_pick_sites_btn">Choose site presets</string>
+    <string name="lab_use_own_sites">Add own sites from the field below</string>
+    <string name="lab_own_sites_hint">Own sites (one per line)</string>
+    <string name="lab_sites_summary">Presets: %1$d · preset sites: %2$d · own: %3$d</string>
+    <string name="lab_sites_summary_empty">Nothing selected: selection will not start</string>
+    <string name="lab_sites_hint">Presets are chosen with the button above (none is fine too). Text in the field below joins the run only when «Add own sites» is enabled. # — comment.</string>
+    <string name="lab_presets_title">Site presets</string>
+    <string name="lab_presets_clear">Clear all</string>
+
+    <string name="lab_strategies_title">Start strategies</string>
+    <string name="lab_use_base_strategies">Select from app database</string>
+    <string name="lab_use_base_strategies_hint">The first round runs the built-in strategy list (proxytest_strategies.list, 24 lines), then the top «Candidates» go to the LLM. The checkbox stays on until the next start.</string>
+    <string name="lab_use_own_strategies">Own strategies from the field</string>
+    <string name="lab_strategies_hint">ciadpi syntax. Megafon/LTE winner: -X -I 0.0.0.0 -s1+s -d3+s -o2 -r-5+se -a1. Lines from the field join the run only when «Own strategies» is enabled.</string>
+
+    <string name="lab_api_params_title">LLM request parameters (OpenAI API)</string>
+    <string name="lab_api_params_hint">Unchecked — the parameter is not sent. If the server doesn\'t know a field, the request is automatically repeated without optional parameters.</string>
+    <string name="lab_param_temperature">temperature</string>
+    <string name="lab_param_top_p">top_p</string>
+    <string name="lab_param_presence">presence_penalty</string>
+    <string name="lab_param_frequency">frequency_penalty</string>
+    <string name="lab_param_seed">seed</string>
+    <string name="lab_param_reasoning">reasoning_effort</string>
+    <string name="lab_param_service_tier">service_tier</string>
+    <string name="lab_param_stop">stop</string>
+    <string name="lab_param_user">user</string>
+    <string name="lab_param_response_json">response_format = json_object</string>
+    <string name="lab_param_stream">stream (streaming response)</string>
+
+    <string name="lab_system_prompt_title">System prompt</string>
+    <string name="lab_system_prompt_use">Send system prompt</string>
+    <string name="lab_use_session">Work in one session</string>
+    <string name="lab_use_session_hint">Rules, system prompt and knowledge base are sent only in the first request. In later rounds the model gets the dialogue history and new round data. When the context overflows, old history is automatically compacted into a summary.</string>
+    <string name="lab_system_prompt_hint">Core rules for the model: role, ciadpi syntax, diagnostics. The JSON schema is added automatically so the answer stays parseable. If unchecked, these rules are not sent.</string>
+    <string name="lab_kb_title">Knowledge base for LLM</string>
+    <string name="lab_kb_use">Send knowledge base in the system prompt</string>
+    <string name="lab_kb_hint">This text is added to the system message. Syntax, diagnostics and the JSON schema are already in the prompt — here only observations about your network. If the field is empty or unchecked, the base is not sent.</string>
+    <string name="lab_prompt_budget">Prompt: ~%1$d tokens (system ~%2$d + base ~%3$d) · response ≤%4$d · context %5$d. Round data is added on top.</string>
+    <string name="lab_expand_btn">Expand</string>
+    <string name="lab_reset_btn">Reset</string>
+    <string name="lab_done_btn">Done</string>
+    <string name="lab_cancel_btn">Cancel</string>
+    <string name="lab_close_btn">Close</string>
+
+    <string name="lab_notif_channel">AI strategy selection</string>
+    <string name="lab_notif_channel_desc">Selection progress, round and best strategy</string>
+    <string name="lab_notif_title">AI selection in progress</string>
+    <string name="lab_notif_done_title">AI selection finished</string>
+    <string name="lab_notif_stop">Stop</string>
+
+    <string name="lab_start_btn">Start</string>
+    <string name="lab_stop_btn">Stop</string>
+    <string name="lab_hide_btn">Hide</string>
+    <string name="lab_show_btn">Show</string>
+    <string name="lab_apply_btn">Apply</string>
+    <string name="lab_top_btn">Top</string>
+    <string name="lab_report_btn">Logs</string>
+    <string name="lab_logs_title">Run logs</string>
+    <string name="lab_copy_btn">Copy</string>
+    <string name="lab_share_btn">Share</string>
+    <string name="lab_copy_done">Logs copied to clipboard</string>
+    <string name="lab_logs_empty">No logs yet — start a selection run.</string>
+    <string name="lab_clear_btn">Clear</string>
 </resources>
