@@ -233,6 +233,19 @@ object LabNetwork {
         return label(cm, network)
     }
 
+    /** Человекочитаемое описание сетей для лога. */
+    fun describe(ctx: Context): List<String> {
+        val cm = manager(ctx) ?: return listOf("ConnectivityManager недоступен")
+        val out = ArrayList<String>()
+        val active = cm.activeNetwork
+        out.add("По умолчанию: ${label(cm, active)}")
+        for (network in cm.allNetworks) {
+            if (network == active) continue
+            out.add("Доступна: ${label(cm, network)}")
+        }
+        return out
+    }
+
     private fun label(cm: ConnectivityManager, network: Network?): String {
         if (network == null) return "нет"
         val caps = cm.getNetworkCapabilities(network)

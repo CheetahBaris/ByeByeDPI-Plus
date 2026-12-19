@@ -346,6 +346,11 @@ class MainActivity : BaseActivity() {
                 true
             }
 
+            R.id.action_ai_lab -> {
+                startActivity(Intent(this, LabActivity::class.java))
+                true
+            }
+
             R.id.action_save_logs -> {
                 val intent = Intent(this, FileActivity::class.java)
                 intent.putExtra(FileActivity.EXTRA_MODE, FileActivity.MODE_CREATE)
