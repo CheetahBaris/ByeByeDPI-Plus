@@ -119,30 +119,6 @@ class LabStore(private val ctx: Context) {
         return t.isNotEmpty() && loadConfirmed().any { it.strategy.trim() == t }
     }
 
-    // ------------------------------------------------- предложения модели
-
-    /**
-     * model-suggestions.json: валидные ciadpi-стратегии из ответа модели на
-     * резюме прогона. Следующий запуск подмешивает их в очередь кандидатов —
-     * так модель может улучшить результат следующего прогона, а не только
-     * «посоветовать в логе».
-     */
-    private val suggestionsFile: File get() = File(dir, "model-suggestions.json")
-
-    fun loadModelSuggestions(): List<String> {
-        val f = suggestionsFile
-        if (!f.exists()) return emptyList()
-        return runCatching {
-            val type = object : TypeToken<List<String>>() {}.type
-            gson.fromJson<List<String>>(f.readText(Charsets.UTF_8), type) ?: emptyList()
-        }.getOrDefault(emptyList())
-    }
-
-    fun saveModelSuggestions(strategies: List<String>) {
-        if (strategies.isEmpty()) return
-        runCatching { suggestionsFile.writeText(gson.toJson(strategies), Charsets.UTF_8) }
-    }
-
     // ------------------------------------------------- память победителей (b4 cache)
 
     /** winners.json: память стратегий-победителей между прогонами. */

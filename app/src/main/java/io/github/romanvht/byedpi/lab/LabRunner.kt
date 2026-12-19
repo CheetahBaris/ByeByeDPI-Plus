@@ -167,15 +167,6 @@ class LabRunner(
             .forEach { if (tried.add(it)) editorHistoryCount++ }
         val editorAdded = editorCurrentNorm != null && pending.add(editorCurrentNorm)
 
-        // Предложения модели с прошлого прогона (из резюме): валидировались
-        // при сохранении, здесь ещё раз нормализуем и дедуплицируем —
-        // модель может улучшить результат следующего прогона не только словом.
-        var modelSuggestCount = 0
-        runCatching { store.loadModelSuggestions() }
-            .getOrDefault(emptyList())
-            .mapNotNull { normalized(it) }
-            .forEach { if (pending.add(it)) modelSuggestCount++ }
-
         if (pending.isEmpty()) {
             // Каталог семейств (b4 Phase 1) вместо сетки вокруг одного шаблона.
             pending.addAll(StrategyFamilies.candidates(cfg, emptySet(), cfg.maxCandidates))
@@ -185,7 +176,6 @@ class LabRunner(
                 "из базы ${baseSeed.size}, своих ${ownSeed.size}, " +
                 "редактор ${if (editorAdded) "добавлен" else "уже в списке"}, " +
                 "история редактора ${editorHistoryCount} шт. в «проверенных», " +
-                (if (modelSuggestCount > 0) "предложений модели +$modelSuggestCount, " else "") +
                 "всего ${pending.size}"
         )
 
@@ -532,8 +522,7 @@ class LabRunner(
                         stopReason = stopReason,
                         baseline = baseline,
                         rounds = round,
-                        seconds = (System.currentTimeMillis() - started) / 1000,
-                        tried = tried
+                        seconds = (System.currentTimeMillis() - started) / 1000
                     )
                 }
             }
@@ -865,12 +854,22 @@ class LabRunner(
         }
         log("──── LLM ответ (${text.length} символов) ────")
         log(text)
-        var analysis = PromptBuilder.parseAnalysis(text)
-        if (!analysis.hasPayload()) {
-            // Небольшие модели иногда отвечают прозой или ломают JSON — один повтор.
-            log("Модель ответила не по формату — повторяю запрос с жёстким требованием JSON")
-            val correction = "ВАЖНО: ответь ТОЛЬКО валидным JSON по схеме выше, " +
-                "без markdown, пояснений и текста до/после."
+        // Строгий JSON-контракт (A1.2): ответ без полного набора обязательных
+        // полей — «не по формату»; кандидаты берутся ТОЛЬКО из валидного
+        // анализа, проза в очередь кандидатов не собирается.
+        var parsed = PromptBuilder.parseAnalysisStrict(text)
+        if (!parsed.ok) {
+            // Небольшие модели иногда отвечают прозой, ломают JSON или
+            // обрезают его по max_tokens — один повтор с точной схемой + причиной.
+            val hitLimit = parsed.failure == AnalysisFailure.TRUNCATED &&
+                PromptBuilder.estimateTokens(text) >= cfg.maxTokens * 9 / 10
+            log(
+                "Модель ответила не по формату (${parsed.reason()})." +
+                    (if (hitLimit) " Похоже, упёрлась в лимит «Ответ, токенов»=${cfg.maxTokens} — " +
+                        "увеличь его или уменьши число кандидатов." else "") +
+                    " Повторяю запрос с точной схемой"
+            )
+            val correction = PromptBuilder.analysisRetryPrompt(parsed)
             val retry = runCatching {
                 withContext(Dispatchers.IO) {
                     if (cfg.useSession) {
@@ -883,10 +882,23 @@ class LabRunner(
             if (retry != null) {
                 log("──── LLM повторный ответ (${retry.length} символов) ────")
                 log(retry)
-                val second = PromptBuilder.parseAnalysis(retry)
-                if (second.hasPayload()) analysis = second
+                val second = PromptBuilder.parseAnalysisStrict(retry)
+                if (second.ok) {
+                    parsed = second
+                } else {
+                    log(
+                        "Анализ пропущен: модель ответила не по формату " +
+                            "(причина: ${second.reason()}). Раунд продолжается без модельных " +
+                            "кандидатов — ничего не додумывается."
+                    )
+                }
+            } else {
+                log("Повторный ответ не получен — раунд продолжается без модельных кандидатов.")
             }
         }
+        // Проза модели (если анализ так и не сложился) остаётся читаемым
+        // резюме для человека в журнале и истории — но НЕ источником кандидатов.
+        val analysis = parsed.analysis ?: LlmAnalysis(summary = text.trim().take(1500))
         if (analysis.summary.isNotBlank()) {
             history.add("${run.id}: ${analysis.summary.take(220)}")
             while (history.size > 8) history.removeAt(0)
@@ -897,10 +909,10 @@ class LabRunner(
     /**
      * Итоговое резюме прогона в модель. Отправляется всегда, когда клиент
      * жив: короткие факты + просьба о разборе и советах. Ответ — в лог и в
-     * [LabResult.modelSummary]; валидные стратегии из ответа сохраняются
-     * через [LabStore.saveModelSuggestions] и подмешиваются в очередь
-     * следующего прогона. Ошибка запроса здесь НЕ роняет прогон — итог
-     * уже посчитан, резюме лишь дополняет его.
+     * [LabResult.modelSummary]. Кандидаты модели берутся ТОЛЬКО из структурного
+     * анализа раунда (analysis.next) — свободное резюме предназначено человеку
+     * и в очередь кандидатов не собирается. Ошибка запроса здесь НЕ роняет
+     * прогон — итог уже посчитан, резюме лишь дополняет его.
      */
     private suspend fun requestRunSummary(
         best: String,
@@ -911,8 +923,7 @@ class LabRunner(
         stopReason: String,
         baseline: StrategyResult?,
         rounds: Int,
-        seconds: Long,
-        tried: Collection<String>
+        seconds: Long
     ): String {
         val client = llm ?: return ""
         val system = PromptBuilder.system(
@@ -951,38 +962,8 @@ class LabRunner(
         }
         log("──── Модель ответила на резюме (${text.length} символов) ────")
         log(text)
-        val suggestions = parseSuggestedStrategies(text, tried)
-        if (suggestions.isNotEmpty()) {
-            runCatching { store.saveModelSuggestions(suggestions) }
-            log(
-                "Предложения модели на следующий прогон (${suggestions.size}) — " +
-                    "будут в очереди кандидатов:"
-            )
-            suggestions.forEach { log("  + $it") }
-        }
         return text
     }
-
-    /**
-     * Стратегии из свободного ответа модели: токены, начинающиеся с «-».
-     * Валидируются тем же парсером ciadpi, что и пользовательский ввод;
-     * -d 1 отсечён, уже проверенные и дубликаты не сохраняются.
-     */
-    private fun parseSuggestedStrategies(text: String, tried: Collection<String>): List<String> {
-        val out = LinkedHashSet<String>()
-        Regex("""-[A-Za-z0-9][A-Za-z0-9 .:+\-]*""").findAll(text).forEach { m ->
-            val raw = m.value.trim()
-            val p = StrategyArgs.parse(raw, cfg.sni)
-            if (!p.ok || p.normalized.isBlank()) return@forEach
-            if (p.normalized in tried) return@forEach
-            if (cfg.forbidD1 && isD1(p.argv) && p.normalized !in d1Allowed) return@forEach
-            out.add(p.normalized)
-        }
-        return out.toList()
-    }
-
-    private fun LlmAnalysis.hasPayload(): Boolean =
-        next.isNotEmpty() || findings.isNotEmpty() || hypotheses.isNotEmpty()
 
     private fun pickCandidates(
         run: LabRun,
@@ -1004,9 +985,21 @@ class LabRunner(
 
         // Предложения модели — ПЕРВЫМИ в очереди: модель зовём именно ради
         // улучшения результата следующего раунда, а не только ради отчёта.
+        // Источник модельных кандидатов — ТОЛЬКО структурный анализ.next
+        // (строгий JSON-контракт); из свободного текста резюме ничего не
+        // собирается — иначе в очередь утекают стратегии, которых не тестировали.
         // Валидация/дедупликация/-d1 — через add().
+        val modelNext = analysis?.next.orEmpty()
         if (out.size < cfg.maxCandidates) {
-            analysis?.next?.forEach { add(it.args) }
+            modelNext.forEach { add(it.args) }
+        }
+        if (analysis != null) {
+            log(
+                if (modelNext.isEmpty())
+                    "Кандидаты модели, раунд ${run.id}: нет (валидных next_strategies нет)"
+                else
+                    "Кандидаты модели, раунд ${run.id}: " + modelNext.joinToString { it.args }
+            )
         }
 
         // Фаза 2 tuning (b4 optimize): сужаем вокруг текущего победителя

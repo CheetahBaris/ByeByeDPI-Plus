@@ -24,7 +24,6 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
-import androidx.core.content.FileProvider
 import androidx.core.content.edit
 import androidx.core.widget.doAfterTextChanged
 import androidx.preference.PreferenceManager
@@ -56,6 +55,7 @@ import io.github.romanvht.byedpi.services.ServiceManager
 import io.github.romanvht.byedpi.services.TestService
 import io.github.romanvht.byedpi.services.appStatus
 import io.github.romanvht.byedpi.utility.ClipboardUtils
+import io.github.romanvht.byedpi.utility.ExportUtils
 import io.github.romanvht.byedpi.utility.HistoryUtils
 import io.github.romanvht.byedpi.utility.NetworkProfileUtils
 import io.github.romanvht.byedpi.utility.PermissionUtils
@@ -1416,26 +1416,15 @@ class LabActivity : BaseActivity() {
     }
 
     /**
-     * «Поделиться» журналом подбора: пишем файл в cache/logs (каталог уже
-     * объявлен в file_paths.xml) и отдаём его через FileProvider. Полный лог
-     * не режется лимитом Binder EXTRA_TEXT и читается с телефона как обычный
-     * .txt — без uiautomator-дампов.
+     * «Поделиться» журналом подбора: пишем файл в cache/logs и отдаём его
+     * через FileProvider (см. [ExportUtils] и res/xml/file_paths.xml). Полный
+     * лог не режется лимитом Binder EXTRA_TEXT и читается с телефона как
+     * обычный .txt — без uiautomator-дампов.
      */
     private fun shareText(title: String, text: String) {
         try {
-            val dir = File(cacheDir, "logs").apply { mkdirs() }
-            val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-            val file = File(dir, "lab_$stamp.txt")
-            file.writeText(text, Charsets.UTF_8)
-
-            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
-            val send = Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                putExtra(Intent.EXTRA_SUBJECT, title)
-                putExtra(Intent.EXTRA_STREAM, uri)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            startActivity(Intent.createChooser(send, getString(R.string.lab_share_btn)))
+            val file = ExportUtils.writeLog(this, "lab", text)
+            ExportUtils.shareFile(this, title, file)
             appendLog("Лог экспортирован: ${file.absolutePath}")
         } catch (e: Exception) {
             Toast.makeText(this, "Экспорт не удался: ${e.message}", Toast.LENGTH_LONG).show()

@@ -5,6 +5,44 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import io.github.romanvht.byedpi.data.AdviceStats
 
+/** Причина отказа строгого JSON-парсинга ответа модели (см. [PromptBuilder.parseAnalysisStrict]). */
+enum class AnalysisFailure {
+    /** JSON не закрыт — ответ обрезался (чаще всего по лимиту max_tokens). */
+    TRUNCATED,
+
+    /** Модель ответила прозой, JSON в ответе нет вовсе. */
+    PROSE,
+
+    /** JSON сбалансирован, но не парсится. */
+    INVALID_JSON,
+
+    /** JSON валиден, но не хватает обязательных полей схемы. */
+    MISSING_FIELDS
+}
+
+/**
+ * Результат строгого парсинга: либо полный анализ ([ok]=true, [analysis]!=null),
+ * либо причина отказа + список недостающих полей для повторного запроса.
+ * Дополнительные поля модели в [analysis] попадают, но на валидацию не влияют.
+ */
+data class AnalysisParseResult(
+    val ok: Boolean,
+    val analysis: LlmAnalysis?,
+    val failure: AnalysisFailure?,
+    val missingFields: List<String>
+) {
+    /** Человекочитаемая причина отказа — в журнал и в повторный запрос. */
+    fun reason(): String = when (failure) {
+        AnalysisFailure.TRUNCATED -> "ответ обрезан (JSON не закрыт)"
+        AnalysisFailure.PROSE -> "проза вместо JSON"
+        AnalysisFailure.INVALID_JSON -> "битый JSON"
+        AnalysisFailure.MISSING_FIELDS ->
+            "не хватает обязательных полей: ${missingFields.joinToString(", ")}"
+
+        null -> ""
+    }
+}
+
 /**
  * Prompts and model response parsing.
  *
@@ -259,7 +297,65 @@ object PromptBuilder {
             ?: return LlmAnalysis(summary = text.trim().take(1500))
         val root = runCatching { JsonParser.parseString(json).asJsonObject }.getOrNull()
             ?: return LlmAnalysis(summary = text.trim().take(1500))
+        return buildAnalysis(root)
+    }
 
+    /**
+     * Строгий парсинг ответа модели (JSON-контракт): ответ обязан быть одним
+     * полным JSON-объектом (сбалансированные скобки) и содержать ВСЕ обязательные
+     * поля схемы [OUTPUT] — модель не может их удалить или переименовать (добавить
+     * свои поля можно, они молча игнорируются). Не хватает поля → ответ «не по
+     * формату» ([AnalysisFailure.MISSING_FIELDS] со списком полей); повторный
+     * запрос ([analysisRetryPrompt]) возвращает точную схему + причину отказа.
+     */
+    fun parseAnalysisStrict(text: String): AnalysisParseResult {
+        val json = extractJson(text)
+            ?: return AnalysisParseResult(
+                ok = false,
+                analysis = null,
+                // Открывающая скобка есть, но не закрылась — ответ обрезан.
+                failure = if (text.contains('{')) AnalysisFailure.TRUNCATED else AnalysisFailure.PROSE,
+                missingFields = emptyList()
+            )
+        val root = runCatching { JsonParser.parseString(json).asJsonObject }.getOrNull()
+            ?: return AnalysisParseResult(false, null, AnalysisFailure.INVALID_JSON, emptyList())
+
+        val missing = ArrayList<String>()
+        for (key in REQUIRED_STRING_FIELDS) {
+            val node = root.get(key)
+            if (node == null || !node.isJsonPrimitive) missing.add(key)
+        }
+        for (key in REQUIRED_ARRAY_FIELDS) {
+            val node = root.get(key)
+            if (node == null || !node.isJsonArray) missing.add(key)
+        }
+        if (missing.isNotEmpty()) {
+            return AnalysisParseResult(false, null, AnalysisFailure.MISSING_FIELDS, missing)
+        }
+        return AnalysisParseResult(true, buildAnalysis(root), null, emptyList())
+    }
+
+    /**
+     * Повторный запрос после «модель ответила не по формату»: точная схема из
+     * [OUTPUT] дословно + причина прошлого отказа + список недостающих полей.
+     * Заменяет прежнюю общую фразу «ответь в JSON».
+     */
+    fun analysisRetryPrompt(result: AnalysisParseResult): String = buildString {
+        append("ВАЖНО: предыдущий ответ не по формату: ${result.reason()}.\n")
+        append("Ответь ТОЛЬКО валидным JSON-объектом по схеме ниже — ")
+        append("без markdown, без пояснений, без текста до/после.\n")
+        append("Все поля обязательны: summary, data_quality, arg_findings, hypotheses, ")
+        append("next_strategies, next_experiment, apply_recommendation.\n")
+        if (result.failure == AnalysisFailure.TRUNCATED) {
+            append("Не обрывай ответ на середине: если не хватает места — сокращай значения ")
+            append("полей, но заполни все обязательные поля.\n")
+        }
+        append('\n')
+        append(OUTPUT.trim())
+    }
+
+    /** Сборка [LlmAnalysis] из корня JSON (общая для мягкого и строгого парсинга). */
+    private fun buildAnalysis(root: JsonObject): LlmAnalysis {
         val nextArray = arrayOf("next_strategies", "strategies", "candidates")
             .firstNotNullOfOrNull { key -> root.array(key) }
 
@@ -294,6 +390,13 @@ object PromptBuilder {
         )
     }
 
+    /** JSON-контракт: поля схемы [OUTPUT], которые нельзя удалить или переименовать. */
+    private val REQUIRED_STRING_FIELDS =
+        listOf("summary", "data_quality", "next_experiment", "apply_recommendation")
+
+    private val REQUIRED_ARRAY_FIELDS =
+        listOf("arg_findings", "hypotheses", "next_strategies")
+
     /** Rough token estimate: Latin ~0.28 token/char, Cyrillic ~0.55. */
     fun estimateTokens(text: String): Int {
         var cost = 0.0
@@ -312,6 +415,12 @@ object PromptBuilder {
         return parts.joinToString(" ")
     }
 
+    /**
+     * Извлекает первый ПОЛНЫЙ JSON-объект из ответа: скобки сбалансированы,
+     * строки и экранированные кавычки учитываются. В отличие от «первая `{`…
+     * последняя `}`» не склеивает прозу с фигурными скобками и несколько JSON;
+     * если скобка не закрылась (ответ обрезан) — возвращает null.
+     */
     private fun extractJson(text: String): String? {
         var t = text.trim()
         if (t.startsWith("```")) {
@@ -319,9 +428,25 @@ object PromptBuilder {
             if (t.endsWith("```")) t = t.dropLast(3).trim()
         }
         val start = t.indexOf('{')
-        val end = t.lastIndexOf('}')
-        if (start < 0 || end <= start) return null
-        return t.substring(start, end + 1)
+        if (start < 0) return null
+        var depth = 0
+        var inString = false
+        var escaped = false
+        for (i in start until t.length) {
+            val c = t[i]
+            when {
+                escaped -> escaped = false
+                c == '\\' && inString -> escaped = true
+                c == '"' -> inString = !inString
+                inString -> Unit
+                c == '{' -> depth++
+                c == '}' -> {
+                    depth--
+                    if (depth == 0) return t.substring(start, i + 1)
+                }
+            }
+        }
+        return null
     }
 
     /** Site text for the LLM prompt and logs: keep long URLs intact. */

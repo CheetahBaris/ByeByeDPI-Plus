@@ -272,15 +272,50 @@ class LabLogicTest {
         assertEquals(2, a.next.size)
         assertEquals("-X -s1+s -d3+s", a.next[0].args)
         assertEquals("-X -s2+s -d3+s", a.next[1].args)
+
+        // Строгий контракт (A1.2): тот же полный ответ проходит строгий парсинг.
+        val strict = PromptBuilder.parseAnalysisStrict(text)
+        assertTrue(strict.ok)
+        assertEquals("ok", strict.analysis?.summary)
+        assertEquals(2, strict.analysis?.next?.size)
+
+        // Обрезанный по max_tokens JSON: скобка не закрылась.
+        val truncated = PromptBuilder.parseAnalysisStrict("""{"summary": "ok", "next_strategies": [""")
+        assertFalse(truncated.ok)
+        assertEquals(AnalysisFailure.TRUNCATED, truncated.failure)
+
+        // Баланс фигурных скобок есть, но JSON битый (Gson lenient это не
+        // спасает: массив не закрыт).
+        val broken = PromptBuilder.parseAnalysisStrict("""{"summary": [1,2}""")
+        assertFalse(broken.ok)
+        assertEquals(AnalysisFailure.INVALID_JSON, broken.failure)
+
+        // Полей нет — строгий парсер отказывает и перечисляет недостающие
+        // (порядок детерминированный: сначала строковые поля схемы, потом массивы).
+        val partial = PromptBuilder.parseAnalysisStrict("""{"summary": "ok"}""")
+        assertFalse(partial.ok)
+        assertEquals(AnalysisFailure.MISSING_FIELDS, partial.failure)
+        assertEquals(
+            listOf("data_quality", "next_experiment", "apply_recommendation",
+                "arg_findings", "hypotheses", "next_strategies"),
+            partial.missingFields
+        )
     }
 
     @Test
     fun `prose answer has no payload and triggers retry`() {
-        val a = PromptBuilder.parseAnalysis("Похоже, лучший вариант — tlsrec. Увеличь повторы.")
+        val prose = "Похоже, лучший вариант — tlsrec. Увеличь повторы."
+        val a = PromptBuilder.parseAnalysis(prose)
         assertTrue(a.summary.isNotBlank())
         assertTrue(a.next.isEmpty())
         assertTrue(a.findings.isEmpty())
         assertTrue(a.hypotheses.isEmpty())
+
+        // Строгий парсинг прозы — отказ с понятной причиной (A1.2).
+        val strict = PromptBuilder.parseAnalysisStrict(prose)
+        assertFalse(strict.ok)
+        assertEquals(AnalysisFailure.PROSE, strict.failure)
+        assertTrue(strict.analysis == null)
     }
 
     @Test
