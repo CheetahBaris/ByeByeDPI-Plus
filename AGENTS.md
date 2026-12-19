@@ -2,7 +2,8 @@
 
 **Репозиторий:** `https://github.com/CheetahBaris/ByeByeDPI-Plus` (форк
 `FershAni/ByeByeDPI-Plus`), локально `C:\Users\CheetahBaris\IdeaProjects\ByeByeDPI-Plus`,
-ветка `main` (фаза 3 завершена: AI Lab порт + движок 17.6-max; ничего не push).
+ветка `main` (AI Lab порт + движок 17.6-max; main запушен на origin,
+релиз v0.2.0: тег `v0.2.0` запушен, CI собирает подписанные APK).
 
 > **ПОВОРОТ ПРОЕКТА (решение пользователя, 2026-12-18, сессия 6):**
 > прежнее направление (движок-форк `byedpi-chtb` + отдельный app-репозиторий
@@ -39,7 +40,7 @@
 - Сборка: JDK 21 (`$env:JAVA_HOME="$env:USERPROFILE\.jdks\corretto-21.0.13"`),
   `.\gradlew :app:assembleDebug` (устройство — только debug-сборки); NDK 27.2.12479018
   (gradle скачает сам); compileSdk 36, minSdk 21, targetSdk 34;
-  устройство: b02d55cd (Redmi/MIUI V816), `adb install -r`.
+  устройство: b02d55cd (Xiaomi 13), `adb install -r`.
   **Release-ключ несовместим с устройством** (установлен debug-ключ) — для теста всегда debug.
 
 ## Задачи — СТАТУС (все закрыты, 2026-12-19)
