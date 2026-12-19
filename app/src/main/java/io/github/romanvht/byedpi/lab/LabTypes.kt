@@ -1,5 +1,6 @@
 package io.github.romanvht.byedpi.lab
 
+import io.github.romanvht.byedpi.data.AdviceStats
 import java.util.LinkedHashMap
 
 /**
@@ -52,7 +53,9 @@ data class StrategyResult(
     val perSite: LinkedHashMap<String, SiteStat> = LinkedHashMap(),
     val errors: MutableMap<String, Int> = LinkedHashMap(),
     val sec: Long = 0,
-    val engineError: String? = null
+    val engineError: String? = null,
+    /** Engine ADVICE counters for this strategy (Part A carrier, set by LabRunner). */
+    val advice: AdviceStats = AdviceStats()
 ) {
     val ok: Int get() = perSite.values.sumOf { it.ok }
     val total: Int get() = perSite.values.sumOf { it.total }
