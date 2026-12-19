@@ -7,7 +7,7 @@
 #include <assert.h>
 #include <time.h>
 
-#define CIADPI_VERSION "17.3-max"
+#define CIADPI_VERSION "17.6-max"
 
 #ifdef _WIN32
     #include <ws2tcpip.h>

@@ -130,7 +130,7 @@ class MainSettingsFragment : PreferenceFragmentCompat() {
             }
 
         findPreferenceNotNull<Preference>("version").summary = BuildConfig.VERSION_NAME
-        findPreferenceNotNull<Preference>("byedpi_version").summary = "0.17.3-max (97bdf6b) + hev 2.20.0"
+        findPreferenceNotNull<Preference>("byedpi_version").summary = "0.17.6-max (97bdf6b) + hev 2.20.0"
 
         updatePreferences()
     }

@@ -1,13 +1,13 @@
-# AGENTS.md — бриф сессии для форка ByeByeDPI-Plus (новая база проекта)
+# AGENTS.md — бриф сессии для форка ByeByeDPI-Plus
 
 **Репозиторий:** `https://github.com/CheetahBaris/ByeByeDPI-Plus` (форк
 `FershAni/ByeByeDPI-Plus`), локально `C:\Users\CheetahBaris\IdeaProjects\ByeByeDPI-Plus`,
-ветка `main` @ `538453d` (Release v0.1.0 апстрима).
+ветка `main` (фаза 3 завершена: AI Lab порт + движок 17.6-max; ничего не push).
 
 > **ПОВОРОТ ПРОЕКТА (решение пользователя, 2026-12-18, сессия 6):**
 > прежнее направление (движок-форк `byedpi-chtb` + отдельный app-репозиторий
 > `ByeByeDPI-x-tg-ai` с интеграцией через сабмодуль) **свёрнуто**. Новая база —
-> форк ByeByeDPI-Plus: готовое приложение + встроенный движок `ciadpi 17.3-max`
+> форк ByeByeDPI-Plus: готовое приложение + встроенный движок `ciadpi`
 > (racing стратегий, host-autolearn, auto-TTL, QUIC-набор, YouTube-фиксы,
 > hardening TLS-парсера) — всё полевое и обкатанное. Обоснование и полный
 > сравнительный анализ — `docs/ENGINE_173MAX_RESEARCH.md`.
@@ -15,77 +15,87 @@
 
 ## Структура
 
-- `app/src/main/cpp/byedpi/` — движок ciadpi **17.3-max** (наша рабочая база движка;
-  `CIADPI_VERSION` в `params.h`). Отличия от upstream 17.3 — в
-  `docs/ENGINE_173MAX_RESEARCH.md` §2 (racer, host-cache, autottl.c, QUIC, tls-pad,
-  dupsid/hostfake, hardening change_tls_sni, timeout-фиксы).
-- `app/src/main/cpp/byedpi-jni.c` — JNI (romanvht-сигнатуры `Java_io_github_romanvht_byedpi_core_ByeDpiProxy_*` + `jniGetStats`).
+- `app/src/main/cpp/byedpi/` — движок ciadpi **17.6-max** (наша версия: база 17.3-max
+  + фаза 2 патчей; `CIADPI_VERSION` в `params.h`, используется `main.c` → лог движка).
+  Отличия от upstream 17.3 — в `docs/ENGINE_173MAX_RESEARCH.md` §2.
+- `app/src/main/cpp/byedpi-jni.c` — JNI (romanvht-сигнатуры
+  `Java_io_github_romanvht_byedpi_core_ByeDpiProxy_*` + `jniGetStats`;
+  `jniGetStats` экспортирует ADVICE-счётчики torst/tls_err/redirect/connect/ret).
 - `app/src/main/java/io/github/romanvht/byedpi/` — приложение (Material 3, Settings-паттерн
   фрагментов, `SmartStrategySynthesizer.kt`, `ByeDpiCMDSettingsFragment.kt`, `StatsActivity.kt`,
   `TestActivity.kt`, `LocalDohServer.kt`, tgws/* — Telegram WS прокси).
+- `app/src/main/java/io/github/romanvht/byedpi/lab/` — **AI Lab стек** (порт из
+  ByeByeDPI-x-tg-ai): LabConfig, LabTypes, LabRunner, SeedLoader, LabProber, LlmClient,
+  LlmDiscovery, LabNetwork, LabStore, LabJournal, LabNotifications, LabVerdicts,
+  ConfirmPolicy, PromptBuilder, WinnersCache, StrategyArgs, StrategyFamilies,
+  StrategyMutations, StrategyTuning, LlmParams.
+- `app/src/main/java/io/github/romanvht/byedpi/activities/LabActivity.kt` — экран AI Lab
+  (BaseActivity; 3 вкладки; busy-guard: не стартует при TestService/SmartStrategySynthesizer).
+  Точки входа: меню MainActivity (`action_ai_lab`) + кнопка в TestActivity (`aiLabButton`).
 - `app/src/main/jni/hev-socks5-tunnel/` — VPN-туннель (**не трогать**).
-- `docs/` — research-материалы (скопированы из byedpi-chtb): ENGINE_173MAX_RESEARCH.md,
-  ENGINE_UPGRADE_PLAN.md (дизайны M1–M11, §4), CIADPI_ENGINE_UPGRADE.md,
-  STRATEGY_GUIDE_COMPACT.md (гайд 4B, EN), B4_DISCOVERY_RESEARCH.md.
+- `docs/` — research-материалы: ENGINE_173MAX_RESEARCH.md, ENGINE_UPGRADE_PLAN.md
+  (дизайны M1–M11, §4), CIADPI_ENGINE_UPGRADE.md, STRATEGY_GUIDE_COMPACT.md,
+  B4_DISCOVERY_RESEARCH.md; `docs/superpowers/` — spec + план AI Lab порта.
 - Сборка: JDK 21 (`$env:JAVA_HOME="$env:USERPROFILE\.jdks\corretto-21.0.13"`),
-  `.\gradlew :app:assembleRelease`; NDK 27.2.12479018 (gradle скачает сам);
-  compileSdk 36, minSdk 21, targetSdk 34; APK: `app/build/outputs/apk/release/`;
+  `.\gradlew :app:assembleDebug` (устройство — только debug-сборки); NDK 27.2.12479018
+  (gradle скачает сам); compileSdk 36, minSdk 21, targetSdk 34;
   устройство: b02d55cd (Redmi/MIUI V816), `adb install -r`.
+  **Release-ключ несовместим с устройством** (установлен debug-ключ) — для теста всегда debug.
 
-## Задачи (порядок)
+## Задачи — СТАТУС (все закрыты, 2026-12-19)
 
-1. **Сборка + smoke:** gradle-сборка форка, установка на Redmi, проверка baseline-стратегий
-   и пресетов Synthesizer (их команды: `-Kq --drop-quic ...`, `-Qr,d --tls-pad 1500 ...` —
-   docs/ENGINE_173MAX_RESEARCH.md §4).
-2. **Порт наших патчей движка** из `byedpi-chtb` (ветка `engine-upgrade` @ `126b5f8`,
-   каталог `C:\Users\CheetahBaris\source\repos\byedpi-chtb` — СПРАВОЧНИК/архив):
-   - **M11 HRR re-desync** (коммит `126b5f8`): `is_tls_hrr` (packets.c), `hrr_seen` (conev.h),
-     детект в tcp_recv_hook + расходование в tcp_send_hook (extend.c), флаг `-J/--hrr` (main.c),
-     help. У 17.3-max этого НЕТ — портировать обязательно.
-   - **W1 wake-pipe**: проверить, нужен ли их JNI-стопу (их `jniStopProxy` + `params.ready`
-     + `clear_params` — другой механизм; если их стоп корректен без wake-pipe — не портить).
-   - **M1/M2**: device A/B — их `-Qr,d + --tls-pad + -l blob` vs наш `-G` fake-mirror;
-     наш `-G` оставить как opt-in, если равенство не подтвердится.
-3. **Фаза 2 поверх 17.3-max** (дизайны — ENGINE_UPGRADE_PLAN.md §4, у них НЕТ ни одной):
-   M4 ret-триггер (`-A e=N`, tcpi_retransmits) → M3 seg-delay (`-k`) → M2.5 fix-seg
-   (`--fix-seg`) → M7 tamper-window (`--tamper-window`) → M10 ADVICE-диагностика.
-   Свободные буквы getopt в 17.3-max: проверить заново (у них добавлены long-only OPT_* ≥256,
-   буквы J/k не заняты — verify).
-4. **Порт AI Lab** из `ByeByeDPI-x-tg-ai` (StrategyArgs.kt, StrategyFamilies.kt,
-   PromptBuilder.kt, lab_strategies.txt, Lab-экраны) — **стилізувать под стиль форка**
-   (Material 3, их Settings-фрагменты, их пресеты как дефолты), чтобы выглядело нативно.
-   Опора: их `SmartStrategySynthesizer.kt` + engine host-autolearn/racer как backend-идеи;
-   AI Lab — для экспериментов/подбора, не дублировать Synthesizer.
-5. **Атрибуция:** добавить hufrea/byedpi (MIT) в THIRD_PARTY_NOTICES.md (база движка);
-   versioning: `CIADPI_VERSION "17.3-max"` → после наших патчей `17.6-max` (решить).
+1. ✅ **Сборка + smoke** — форк собирается, baseline-стратегии и пресеты Synthesizer работают.
+2. ✅ **Порт патчей движка** — M11 HRR re-desync портирован (`-J`); W1/M1/M2 не потребовались
+   (наш JNI-стоп корректен; `-G` fake-mirror оставлен).
+3. ✅ **Фаза 2 поверх 17.3-max** — реализованы и device-verified: M11, M4 ret-триггер
+   (`-A ...,ret=N`), M7 tamper-window (`--tamper-window`), M10 ADVICE-диагностика,
+   M3 seg-delay (`--seg-delay pos:ms`), M2.5 fix-seg (`--fix-seg`). Все opt-in,
+   дефолты не тронуты.
+   **Вердикт по device:** `--seg-delay`/`--fix-seg` вредят латентности Shorts — убраны из
+   ежедневной стратегии, остаются opt-in инструментами Lab; `,ret=1` в `-A` возвращён.
+4. ✅ **Порт AI Lab** — 12 задач плана (`docs/superpowers/plans/2026-12-19-ai-lab-port.md`,
+   spec `docs/superpowers/specs/2026-12-19-ai-lab-port-design.md` Parts A–G). Fallback-режим:
+   встроенные методы не помогли → Lab-экран → подробный первый прогон → лидеры → LLM →
+   итерации. ADVICE-счётчики уходят модели в промпте. 165 unit-тестов зелёные.
+5. ✅ **Атрибуция + versioning** — hufrea/byedpi (MIT) в THIRD_PARTY_NOTICES.md (таблица
+   компонентов + Summary of modifications с фазой 2 и AI Lab); `CIADPI_VERSION "17.6-max"`
+   (решение пользователя 2026-12-19), версия продублирована в UI-строках настроек,
+   DiagnosticUtils, PromptBuilder, README/README-en/CHANGELOG.
 
 ## Жёсткие ограничения
 
-1. Новые флаги движка — **opt-in**; дефолты 17.3-max НЕ менять без device-тестов
-   (у них уже свои дефолты: await_int=2, backlog 128, pool ×3 — это их продукт, не трогать).
+1. Новые флаги движка — **opt-in**; дефолты НЕ менять без device-тестов
+   (дефолты 17.3-max: await_int=2, backlog 128, pool ×3 — это их продукт, не трогать).
 2. Только userspace; `hev-socks5-tunnel` не трогать; сабмодулей в форке нет (vendored).
 3. Сборка движка без новых предупреждений: NDK r27 clang `-std=c99 -Wall -Wextra -pedantic`
-   (быстрая верификация: `C:\Users\CheetahBaris\AppData\Local\Android\Sdk\ndk\27.0.12077973`,
-   флаги — как в byedpi-chtb; каноническая — gradle-сборка форка с их NDK 27.2).
+   (быстрая верификация: `C:\Users\CheetahBaris\AppData\Local\Android\Sdk\ndk\27.3.13750724`,
+   `--target=aarch64-linux-android21 --sysroot=<ndk>/toolchains/llvm/prebuilt/windows-x86_64/sysroot`;
+   win_service.c под Android не компилируется — ожидаемо; каноническая — gradle-сборка).
 4. **Ничего не пушить на GitHub без явной команды пользователя** (origin = наш форк).
 5. Лицензии: приложение GPL-3.0, движок — производная MIT (hufrea ciadpi), zapret/tg-ws-proxy
-   MIT (атрибуция уже в THIRD_PARTY_NOTICES). Наши правки — GPL-3.0-совместимы.
+   MIT (атрибуция в THIRD_PARTY_NOTICES). Наши правки — GPL-3.0-совместимы.
 6. Полевые winners (Мегафон/LTE, из старого проекта): `-X -I 0.0.0.0 -s1+s -d3+s -o2 -r-5+se -a1`;
    `-d 1` на мобильных сетях запрещён.
+7. AI Lab: тестовая сеть (Part G probe-side bind) НЕ портирована — пробы ходят через обычную
+   сеть телефона; LLM-сеть (`llmNetwork`) — единственная сетевая привязка. Lab-движок на порту
+   1081, основной движок на время прогона останавливается.
+8. Новые тесты не авторить без команды пользователя — подробные/UI тесты на пользователе;
+   Unit-тесты портируются из источника 1:1.
 
 ## Справочники (старые репозитории — НЕ трогать, только читать)
 
 - `C:\Users\CheetahBaris\source\repos\byedpi-chtb` — движок-исследования: ветка
   `engine-upgrade` @ `126b5f8` (M11), теги `baseline-engine-17.3`, `v17.5`;
-  `docs/ENGINE_UPGRADE_PLAN.md` (§4 дизайны M1–M11, §7 журнал сессий 1–5),
-  `docs/ENGINE_173MAX_RESEARCH.md` (сравнение 17.3-max — копия здесь в docs/).
+  `docs/ENGINE_UPGRADE_PLAN.md` (§4 дизайны M1–M11, §7 журнал сессий 1–5).
 - `C:\Users\CheetahBaris\AndroidStudioProjects\ByeByeDPI-x-tg-ai` — app-репо с AI Lab
-  (источник для порта AI Lab), ветка `autopilot-b4-style`, локальный коммит `b4e9aed` (не push).
+  (источник порта), ветка `autopilot-b4-style`, локальный коммит `b4e9aed` (не push).
 - Апстрим `FershAni/ByeByeDPI-Plus` — только как reference (PR не делаем).
 
 ## Первые шаги в новой сессии
 
-1. `git status`, `git log --oneline -3` в этом репозитории — main @ 538453d, дерево чистое.
-2. Прочитать `docs/ENGINE_173MAX_RESEARCH.md` (что за движок, что портировать, план).
-3. Сборка форка (JDK 21 + gradlew) → установка на устройство → smoke.
-4. Затем — по задачам 2–5 выше (M11 порт первым).
+1. `git status`, `git log --oneline -5` — main, AI Lab порт + 17.6-max закоммичены локально.
+2. Smoke AI Lab на устройстве (чеклист в плане `ai-lab-3-byebyedpi-plus-2026-12-19-approved.md`):
+   меню → Lab, кнопка TestActivity → Lab, base URL (`adb reverse tcp:1234 tcp:1234` для
+   LM Studio), короткий прогон, logcat без крашей, версия 17.6-max в логе.
+3. Финальный whole-branch review: reviewer-субагент по diff `8e058db..HEAD` + spec + план.
+4. Push на GitHub — только по явной команде пользователя.

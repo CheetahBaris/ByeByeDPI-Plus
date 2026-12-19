@@ -3,6 +3,20 @@
 All notable changes to **ByeByeDPI+** are documented in this file.  
 Format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **Engine phase 2 (`ciadpi 17.6-max`)** — all opt-in, engine defaults unchanged:
+  - HRR re-desync (`-J`): re-send ClientHello after HelloRetryRequest.
+  - Retransmit-triggered group failover (`-A ...,ret=N`) with optional improvement threshold (`p=X`).
+  - TLS tamper window cap (`--tamper-window N`).
+  - ADVICE diagnostics: per-connection engine counters (torst / tls_err / redirect / connect / ret) exported via JNI stats and rendered in the UI and Lab prompts.
+  - Split-part delay (`--seg-delay pos:ms`) and SNDBUF drain wait (`--fix-seg N`) — experimental, kept opt-in.
+- **AI Lab** — LLM-assisted strategy-tuning fallback screen (main menu + Test Activity):
+  - Iterative candidate selection: probe → leaders → OpenAI-compatible model → apply.
+  - ADVICE counters and per-strategy stats sent to the model in the prompt.
+  - Local model support (LM Studio / LAN), knowledge-base editor, winners cache.
+
 ## [0.1.0] — Initial Public Release
 
 Первый публичный релиз форка **ByeByeDPI+** (`io.github.fershani.byebyedpi.plus`), основанного на `ByeDPIAndroid` / `ByeByeDPI` с интеграцией локального Telegram WS прокси (`ByeByeDPI-x-tg` / `tg-ws-proxy-android`) и доработками стабильности, движка и интерфейса.

@@ -33,7 +33,7 @@ It runs a local `ciadpi` engine behind an on-device VPN service (`hev-socks5-tun
 
 ## Key Features
 
-- **Enhanced C Engine (`ciadpi 0.17.3-max`)**
+- **Enhanced C Engine (`ciadpi 0.17.6-max`)**
   - Parallel strategy racing (Happy Eyeballs) with persistent per-domain learning (*Host Autolearn*).
   - Full-speed YouTube without `wscale=0` caps and handshake-scoped timers (`-T1.5:16384 -W0.8:2:16384`) to avoid mid-stream stalls on seek or pause.
   - Complete QUIC UDP:443 blocking (`-Kq --drop-quic` + `-Ku -V443 --rst`) for fast TCP fallback and 0-byte `FIN` failover for SNI-proxy compatibility.

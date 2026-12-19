@@ -298,7 +298,7 @@
             android:icon="@drawable/ic_info"
             android:title="@string/byedpi_version"
             app:useSimpleSummaryProvider="true"
-            android:summary="0.17.3-max + hev 2.20.0" />
+            android:summary="0.17.6-max + hev 2.20.0" />
 
     </androidx.preference.PreferenceCategory>
 

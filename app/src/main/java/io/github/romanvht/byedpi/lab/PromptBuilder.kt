@@ -13,7 +13,7 @@ import io.github.romanvht.byedpi.data.AdviceStats
  * and is not duplicated in the request. The user message contains only data
  * for the current round — this way small models don't waste context repeating rules.
  *
- * Fork delta (Parts A/F): the system prompt documents the full ciadpi 17.3-max flag
+ * Fork delta (Parts A/F): the system prompt documents the full ciadpi 17.6-max flag
  * surface (HRR, ret-trigger, tls-pad, QUIC, seg-delay/fix-seg/tamper-window, auto-TTL)
  * and the ADVICE engine counters are rendered per strategy so the model can diagnose
  * what the engine actually observed (killed connections, TLS errors, DPI redirects).
@@ -388,7 +388,7 @@ Network/service:
   connect error, always); -L s,o,n — auto-mode; groups left to right, after failure
   the next suitable one is taken.
 
-=== FORK ciadpi 17.3-max (extra flags; use when base tactics stall) ===
+=== FORK ciadpi 17.6-max (extra flags; use when base tactics stall) ===
 - -J — HRR re-desync (re-send ClientHello after HelloRetryRequest).
 - -A ...,ret=N — group also triggers on N retransmits (ret= is an item inside -A,
   e.g. -A t,r,s,n,c,ret=1; p=X = improvement threshold, optional).

@@ -40,7 +40,7 @@ object DiagnosticUtils {
             ))
             appendLine(value(context, R.string.diagnostic_kernel_version, Os.uname().release))
             appendLine(value(context, R.string.diagnostic_app_version, BuildConfig.VERSION_NAME))
-            appendLine(value(context, R.string.byedpi_version, "0.17.3-max (97bdf6b) + hev-socks5-tunnel 2.20.0"))
+            appendLine(value(context, R.string.byedpi_version, "0.17.6-max (97bdf6b) + hev-socks5-tunnel 2.20.0"))
             val tgState = io.github.romanvht.byedpi.tgws.TgWsProxyService.state.value
             val tgAvail = io.github.romanvht.byedpi.tgws.TgWsController.isAvailable()
             val tgErr = tgState.lastError ?: io.github.romanvht.byedpi.tgws.TgWsNativeProxy.lastLoadError

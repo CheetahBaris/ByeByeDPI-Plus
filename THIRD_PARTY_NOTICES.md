@@ -7,7 +7,9 @@
 - **Maintainer of this fork:** `FershAni` (`https://github.com/FershAni/ByeByeDPI-Plus`)
 - **Date of modifications:** 2026
 - **Summary of modifications:**
-  - Extended embedded `ciadpi` C engine (`0.17.3-max`) with handshake-scoped timers, QUIC UDP:443 drop/RST handling, 0-byte `FIN` failover, and live per-group statistics bridge.
+  - Extended embedded `ciadpi` C engine (`0.17.3-max` base, now maintained as fork version `0.17.6-max`) with handshake-scoped timers, QUIC UDP:443 drop/RST handling, 0-byte `FIN` failover, and live per-group statistics bridge.
+  - Engine phase 2 (all opt-in, engine defaults unchanged): HRR re-desync (`-J`), retransmit-triggered group failover (`-A ...,ret=N`), TLS tamper window cap (`--tamper-window`), ADVICE per-connection diagnostics (torst / tls_err / redirect / connect / ret counters exported via JNI stats), split-part delay (`--seg-delay`) and SNDBUF drain wait (`--fix-seg`).
+  - Added **AI Lab** — an LLM-assisted strategy-tuning fallback screen (main menu and Test Activity entry points): iterative candidate probing with OpenAI-compatible local/remote models, ADVICE counters and per-strategy statistics sent to the model, knowledge-base editor, and winners cache.
   - Integrated local Telegram MTProto-to-WebSocket proxy (`libtgwsproxy` from `amurcanov/tg-ws-proxy-android`) with automatic port fallback, network-change recovery, wedge watchdog, settings UI, and live log viewer.
   - Added local DoH server with multi-provider automatic failover, `AAAA`/`HTTPS`/`SVCB` filtering, and selective AI Split-DNS support.
   - Added 3-phase Smart Strategy Synthesizer, Wi-Fi / Mobile per-network profiles, Russian banking/marketplace auto-bypass list, and Flowseal domain/blob updater.
