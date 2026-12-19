@@ -1555,6 +1555,12 @@ class LabActivity : BaseActivity() {
         selectedPresets.clear()
         selectedPresets.addAll(prefs.getStringSet("site_presets", emptySet()).orEmpty())
         useOwnSites.isChecked = prefs.getBoolean("use_own_sites", false)
+        // Первый запуск без выбора: предвыбираем первый пресет, иначе «Старт»
+        // остаётся задизейбленным без объяснения (гейт effectiveSites) и
+        // пользователь должен догадаться нажать «Выбрать наборы сайтов».
+        if (selectedPresets.isEmpty() && !useOwnSites.isChecked && sites.text.isNullOrBlank()) {
+            presets.firstOrNull()?.let { selectedPresets.add(it.second) }
+        }
         useBaseStrategies.isChecked = prefs.getBoolean("use_base_strategies", true)
         useOwnStrategies.isChecked = prefs.getBoolean("use_own_strategies", false)
 
