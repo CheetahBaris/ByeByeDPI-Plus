@@ -35,3 +35,6 @@ app/src/main/jniLibs/
 
 # Local engineering notes
 docs/LESSONS.md
+
+# superpowers scratch (ledger, review packages)
+.superpowers/
