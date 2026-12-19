@@ -75,15 +75,18 @@ class LlmClient(
     fun available(timeoutMs: Int = 4000): Boolean = runCatching {
         val conn = LabNetwork.openConnection(network, URL("$baseUrl/models"))
             as? HttpURLConnection ?: return false
-        conn.requestMethod = "GET"
-        conn.connectTimeout = timeoutMs
-        conn.readTimeout = timeoutMs
-        if (!apiKey.isNullOrBlank()) {
-            conn.setRequestProperty("Authorization", "Bearer $apiKey")
+        try {
+            conn.requestMethod = "GET"
+            conn.connectTimeout = timeoutMs
+            conn.readTimeout = timeoutMs
+            if (!apiKey.isNullOrBlank()) {
+                conn.setRequestProperty("Authorization", "Bearer $apiKey")
+            }
+            val code = conn.responseCode
+            code in 200..499
+        } finally {
+            conn.disconnect()
         }
-        val code = conn.responseCode
-        conn.disconnect()
-        code in 200..499
     }.getOrDefault(false)
 
     fun listModels(): List<String> {
@@ -390,26 +393,29 @@ class LlmClient(
         val url = URL(baseUrl.trimEnd('/') + path)
         val conn = LabNetwork.openConnection(network, url) as? HttpURLConnection
             ?: throw IllegalStateException("не удалось открыть HTTP-соединение")
-        conn.requestMethod = method
-        conn.connectTimeout = connectTimeoutMs
-        conn.readTimeout = readTimeoutMs
-        conn.setRequestProperty("Content-Type", "application/json")
-        conn.setRequestProperty("Accept", accept)
-        if (!apiKey.isNullOrBlank()) conn.setRequestProperty("Authorization", "Bearer $apiKey")
-        if (body != null) {
-            conn.doOutput = true
-            OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(body) }
+        try {
+            conn.requestMethod = method
+            conn.connectTimeout = connectTimeoutMs
+            conn.readTimeout = readTimeoutMs
+            conn.setRequestProperty("Content-Type", "application/json")
+            conn.setRequestProperty("Accept", accept)
+            if (!apiKey.isNullOrBlank()) conn.setRequestProperty("Authorization", "Bearer $apiKey")
+            if (body != null) {
+                conn.doOutput = true
+                OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(body) }
+            }
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val text = stream?.let {
+                BufferedReader(InputStreamReader(it, Charsets.UTF_8)).use { r -> r.readText() }
+            } ?: ""
+            if (code !in 200..299) {
+                throw HttpStatusException(code, "HTTP $code: ${text.take(300)}")
+            }
+            return text
+        } finally {
+            conn.disconnect()
         }
-        val code = conn.responseCode
-        val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-        val text = stream?.let {
-            BufferedReader(InputStreamReader(it, Charsets.UTF_8)).use { r -> r.readText() }
-        } ?: ""
-        conn.disconnect()
-        if (code !in 200..299) {
-            throw HttpStatusException(code, "HTTP $code: ${text.take(300)}")
-        }
-        return text
     }
 
     class HttpStatusException(val code: Int, message: String) : RuntimeException(message)

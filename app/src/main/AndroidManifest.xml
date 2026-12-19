@@ -26,6 +26,15 @@
         </intent>
     </queries>
 
+    <!--
+        usesCleartextTraffic=true — deliberate app-wide decision (review I-2, 2026-12-19):
+        AI Lab's LLM endpoints are user-configured HTTP URLs (LM Studio on localhost via
+        `adb reverse`, LAN IPs from LlmDiscovery). A network_security_config cannot
+        enumerate arbitrary LAN IPs, and a debug-only overlay would break the Lab in
+        release builds. All other traffic (DoH, Telegram WS, engine) is HTTPS or raw
+        sockets outside this policy. Personal-use fork; reconsider if the app is
+        distributed to untrusted networks.
+    -->
     <application
         android:usesCleartextTraffic="true"
         android:allowBackup="true"

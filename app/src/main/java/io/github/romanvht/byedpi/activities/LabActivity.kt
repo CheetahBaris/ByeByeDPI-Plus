@@ -57,6 +57,7 @@ import io.github.romanvht.byedpi.services.TestService
 import io.github.romanvht.byedpi.services.appStatus
 import io.github.romanvht.byedpi.utility.ClipboardUtils
 import io.github.romanvht.byedpi.utility.HistoryUtils
+import io.github.romanvht.byedpi.utility.NetworkProfileUtils
 import io.github.romanvht.byedpi.utility.PermissionUtils
 import io.github.romanvht.byedpi.utility.SmartStrategySynthesizer
 import kotlinx.coroutines.CancellationException
@@ -1012,10 +1013,12 @@ class LabActivity : BaseActivity() {
 
     private fun applyStrategy(strategy: String) {
         if (strategy.isBlank()) return
+        // Profile-aware запись (как TestActivity/ToggleActivity): при включённых
+        // Wi-Fi/mobile профилях движок читает профильный ключ, а не byedpi_cmd_args.
+        NetworkProfileUtils.saveActiveCmdArgs(this, strategy, commit = true)
         val appPrefs = PreferenceManager.getDefaultSharedPreferences(this)
-        appPrefs.edit(commit = true) {
-            putString("byedpi_cmd_args", strategy)
-            if (!appPrefs.getBoolean("byedpi_enable_cmd_settings", true)) {
+        if (!appPrefs.getBoolean("byedpi_enable_cmd_settings", true)) {
+            appPrefs.edit(commit = true) {
                 putBoolean("byedpi_enable_cmd_settings", true)
             }
         }
@@ -1033,8 +1036,9 @@ class LabActivity : BaseActivity() {
     }
 
     private fun showLogs() {
+        val live = synchronized(runLog) { runLog.toString() }
         val text = when {
-            runLog.isNotBlank() -> runLog.toString()
+            live.isNotBlank() -> live
             else -> {
                 val f = runCatching { LabStore(this).latestLog() }.getOrNull()
                 when {
@@ -1439,33 +1443,36 @@ class LabActivity : BaseActivity() {
     }
 
     private fun startRunLog(cfg: LabConfig) {
-        runLog.setLength(0)
-        val now = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
-        runLog.append("════════════ AI LAB ════════════\n")
-        runLog.append("Время: $now\n")
-        runLog.append("Версия: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})\n")
-        runLog.append("Устройство: ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})\n")
-        runLog.append("LLM: ${cfg.baseUrl}  model=${cfg.model.ifBlank { "auto" }}\n")
-        runLog.append("Параметры API: ${cfg.llmParams.describe()}\n")
-        runLog.append(
-            "Подбор: раундов=${cfg.rounds}, повторов=${cfg.repeats}, " +
-                "кандидатов=${cfg.maxCandidates}, параллельно=${cfg.concurrency}, " +
-                "таймаут=${cfg.timeoutSec} с, ответ LLM=${cfg.llmTimeoutSec} с, " +
-                "контекст=${cfg.contextTokens}, max_tokens=${cfg.maxTokens}\n"
-        )
-        runLog.append("LLM: ${LabNetwork.targetLabel(cfg.llmNetwork)}\n")
-        runLog.append("Сайты (${cfg.sites.size}): ${cfg.sites.joinToString(", ")}\n")
-        runLog.append(
-            "Стратегии: база=" + (if (cfg.useBaseStrategies) cfg.baseStrategies.size else "выкл") +
-                ", свои=" + (if (cfg.useOwnStrategies) cfg.strategies.size else "выкл") + "\n"
-        )
-        runLog.append("════════════════════════════════\n")
+        synchronized(runLog) {
+            runLog.setLength(0)
+            val now = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
+            runLog.append("════════════ AI LAB ════════════\n")
+            runLog.append("Время: $now\n")
+            runLog.append("Версия: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})\n")
+            runLog.append("Устройство: ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})\n")
+            runLog.append("LLM: ${cfg.baseUrl}  model=${cfg.model.ifBlank { "auto" }}\n")
+            runLog.append("Параметры API: ${cfg.llmParams.describe()}\n")
+            runLog.append(
+                "Подбор: раундов=${cfg.rounds}, повторов=${cfg.repeats}, " +
+                    "кандидатов=${cfg.maxCandidates}, параллельно=${cfg.concurrency}, " +
+                    "таймаут=${cfg.timeoutSec} с, ответ LLM=${cfg.llmTimeoutSec} с, " +
+                    "контекст=${cfg.contextTokens}, max_tokens=${cfg.maxTokens}\n"
+            )
+            runLog.append("LLM: ${LabNetwork.targetLabel(cfg.llmNetwork)}\n")
+            runLog.append("Сайты (${cfg.sites.size}): ${cfg.sites.joinToString(", ")}\n")
+            runLog.append(
+                "Стратегии: база=" + (if (cfg.useBaseStrategies) cfg.baseStrategies.size else "выкл") +
+                    ", свои=" + (if (cfg.useOwnStrategies) cfg.strategies.size else "выкл") + "\n"
+            )
+            runLog.append("════════════════════════════════\n")
+        }
     }
 
     private fun saveRunLog() {
-        if (runLog.isBlank()) return
+        val snapshot = synchronized(runLog) { runLog.toString() }
+        if (snapshot.isBlank()) return
         runCatching {
-            LabStore(applicationContext).saveLog(runLog.toString())
+            LabStore(applicationContext).saveLog(snapshot)
         }
     }
 
@@ -1476,7 +1483,8 @@ class LabActivity : BaseActivity() {
      * нагрузка на main-thread (перераскладка 100k+ символов на каждую строку).
      */
     private fun appendLog(line: String) {
-        runLog.append(line).append('\n')
+        // Вызывается и из main, и из Dispatchers.IO (LlmClient.onLog) — буфер общий.
+        synchronized(runLog) { runLog.append(line).append('\n') }
         runOnUiThread {
             if (isFinishing || isDestroyed) return@runOnUiThread
             journal.addLine(line)

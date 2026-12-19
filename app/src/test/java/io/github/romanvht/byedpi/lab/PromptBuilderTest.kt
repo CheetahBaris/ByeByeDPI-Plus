@@ -11,7 +11,7 @@ import org.junit.Test
  * Verifies the two things the fork added on top of the upstream prompt:
  *  - per-strategy engine ADVICE counters are rendered into the round prompt
  *    (user) and the run summary (summaryUser), nonzero only;
- *  - the system prompt documents the full ciadpi 17.3-max flag surface, so the
+ *  - the system prompt documents the full ciadpi 17.6-max flag surface, so the
  *    model can actually propose the fork's flagship flags.
  */
 class PromptBuilderTest {

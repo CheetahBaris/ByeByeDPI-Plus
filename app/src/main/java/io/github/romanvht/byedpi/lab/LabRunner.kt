@@ -14,6 +14,7 @@ import io.github.romanvht.byedpi.services.TestService
 import io.github.romanvht.byedpi.services.appStatus
 import io.github.romanvht.byedpi.utility.HistoryUtils
 import io.github.romanvht.byedpi.utility.LabProber
+import io.github.romanvht.byedpi.utility.NetworkProfileUtils
 import io.github.romanvht.byedpi.utility.ProbeFailureKind
 import io.github.romanvht.byedpi.utility.SmartStrategySynthesizer
 import io.github.romanvht.byedpi.utility.getCmdArgs
@@ -225,7 +226,7 @@ class LabRunner(
             // статус уточняется в начале каждого раунда, а первый analyze
             // после «неответа» идёт с осторожным таймаутом. Модель реально
             // выключается только на ошибке самого запроса (circuit-breaker).
-            val alive = runCatching { llm?.available() ?: false }.getOrDefault(false)
+            val alive = withContext(Dispatchers.IO) { runCatching { llm?.available() ?: false }.getOrDefault(false) }
             llmProbeOk = alive
             if (!alive) {
                 log(
@@ -248,7 +249,7 @@ class LabRunner(
             // мог запуститься, пока шёл раунд. Проверяем только при
             // не подтверждённой живости — лишний раз не дёргаем сервер.
             if (hasLlm && llmProbeOk == false) {
-                val alive2 = runCatching { llm?.available() ?: false }.getOrDefault(false)
+                val alive2 = withContext(Dispatchers.IO) { runCatching { llm?.available() ?: false }.getOrDefault(false) }
                 llmProbeOk = alive2
                 if (alive2) {
                     log("Probe LLM: сервер ответил — модель подключается к анализу раундов.")
@@ -515,7 +516,7 @@ class LabRunner(
                 // Сервер мог запуститься после последнего probe'а — ещё одна
                 // попытка живости перед финальным запросом.
                 if (llmProbeOk == false) {
-                    val alive2 = runCatching { llm?.available() ?: false }.getOrDefault(false)
+                    val alive2 = withContext(Dispatchers.IO) { runCatching { llm?.available() ?: false }.getOrDefault(false) }
                     llmProbeOk = alive2
                     if (alive2) log("Probe LLM: сервер ответил — отправляю резюме прогона.")
                 }
@@ -1118,10 +1119,12 @@ class LabRunner(
 
     private fun applyBest(strategy: String) {
         runCatching {
+            // Profile-aware запись (как TestActivity/ToggleActivity): при включённых
+            // Wi-Fi/mobile профилях движок читает профильный ключ, а не byedpi_cmd_args.
+            NetworkProfileUtils.saveActiveCmdArgs(ctx, strategy, commit = true)
             val prefs = ctx.getPreferences()
-            prefs.edit(commit = true) {
-                putString("byedpi_cmd_args", strategy)
-                if (!prefs.getBoolean("byedpi_enable_cmd_settings", true)) {
+            if (!prefs.getBoolean("byedpi_enable_cmd_settings", true)) {
+                prefs.edit(commit = true) {
                     putBoolean("byedpi_enable_cmd_settings", true)
                 }
             }
