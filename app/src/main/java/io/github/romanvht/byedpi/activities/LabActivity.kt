@@ -215,9 +215,13 @@ class LabActivity : BaseActivity() {
     private var lastBestStrategy = ""
     private var lastBestScore = 0.0
     private var budgetColor = 0
-    private val formatTokens by lazy {
-        PromptBuilder.estimateTokens(PromptBuilder.responseFormat())
-    }
+
+    /** A10-1: число токенов схемы ответа — зависит от режима анализа
+     *  (компактная/полная), поэтому считаем на лету, а не кэшируем. */
+    private val formatTokens: Int
+        get() = PromptBuilder.estimateTokens(
+            PromptBuilder.responseFormat(::detailedAnalysis.isInitialized && detailedAnalysis.isChecked)
+        )
 
     companion object {
         private const val REQUEST_NOTIFICATIONS = 1201
@@ -446,6 +450,7 @@ class LabActivity : BaseActivity() {
             updatePromptBudget()
         }
         useKnowledge.setOnCheckedChangeListener { _, _ -> updatePromptBudget() }
+        detailedAnalysis.setOnCheckedChangeListener { _, _ -> updatePromptBudget() }
         knowledgeBase.doAfterTextChanged { updatePromptBudget() }
         useSystemPrompt.setOnCheckedChangeListener { _, _ -> updateSystemPromptEnabled() }
         systemPromptInput.doAfterTextChanged { updatePromptBudget() }
@@ -1709,14 +1714,16 @@ class LabActivity : BaseActivity() {
         )
         useSession.isChecked = prefs.getBoolean("use_session", true)
         detailedAnalysis.isChecked = prefs.getBoolean("detailed_analysis", false)
-        // A10-2: память — сначала сохранённый текст пользователя, иначе память
+        // A10-2: память — если «memory_text» уже сохранён (даже пустой: пользователь
+        // очистил поле — это должно пережить перезапуск), берём его; иначе память
         // последнего прогона из LabStore (memory.txt).
         useMemory.isChecked = prefs.getBoolean("use_memory", true)
-        val savedMemory = prefs.getString("memory_text", "").orEmpty()
-        memoryView.setText(
-            if (savedMemory.isNotBlank()) savedMemory
-            else runCatching { LabStore(this).loadMemoryText() }.getOrDefault("")
-        )
+        val savedMemory = if (prefs.contains("memory_text")) {
+            prefs.getString("memory_text", "").orEmpty()
+        } else {
+            runCatching { LabStore(this).loadMemoryText() }.getOrDefault("")
+        }
+        memoryView.setText(savedMemory)
         updateSystemPromptEnabled()
 
         select(
