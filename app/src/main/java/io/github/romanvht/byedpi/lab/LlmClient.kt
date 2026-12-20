@@ -122,8 +122,19 @@ class LlmClient(
      * (0 = использовать [readTimeoutMs]). Нужен для «первого осторожного»
      * запроса, когда сервер не подтвердил живость probe'ом: не тратим
      * полный llmTimeoutSec на мёртвый сервер.
+     *
+     * [jsonMode] — принудительный `response_format: json_object` (F7b).
+     * Для запросов, где модель должна ответить прозой (резюме прогона),
+     * ставим false: сервер не должен валидировать ответ как JSON и валить
+     * его в 502 `structured_output_failed`.
      */
-    fun chat(system: String, user: String, maxTokens: Int = 2600, timeoutOverrideMs: Int = 0): String {
+    fun chat(
+        system: String,
+        user: String,
+        maxTokens: Int = 2600,
+        timeoutOverrideMs: Int = 0,
+        jsonMode: Boolean = true
+    ): String {
         if (session) {
             if (history.isEmpty() && system.isNotBlank()) {
                 history.add(message("system", system))
@@ -133,7 +144,7 @@ class LlmClient(
                 historyTokens = SessionCompactor.estimate(history)
             }
         }
-        val content = sendWithCompaction(maxTokens, timeoutOverrideMs) { buildMessages(system, user) }
+        val content = sendWithCompaction(maxTokens, timeoutOverrideMs, jsonMode) { buildMessages(system, user) }
         if (session) remember(user, content)
         return content
     }
@@ -183,6 +194,7 @@ class LlmClient(
     private fun sendWithCompaction(
         maxTokens: Int,
         timeoutOverrideMs: Int = 0,
+        jsonMode: Boolean = true,
         build: () -> List<JsonObject>
     ): String {
         var messages = build()
@@ -213,7 +225,7 @@ class LlmClient(
         var truncations = 0
         while (true) {
             try {
-                return perform(current, currentMax, timeoutOverrideMs)
+                return perform(current, currentMax, timeoutOverrideMs, jsonMode)
             } catch (e: OutputTruncatedException) {
                 // A9 (вместо F1): при finish_reason=length сервер просит
                 // «increase the output budget» — уменьшение бюджета на 1 токен
@@ -321,7 +333,12 @@ class LlmClient(
         }
     }
 
-    private fun perform(messages: List<JsonObject>, maxTokens: Int, timeoutOverrideMs: Int = 0): String {
+    private fun perform(
+        messages: List<JsonObject>,
+        maxTokens: Int,
+        timeoutOverrideMs: Int = 0,
+        jsonMode: Boolean = true
+    ): String {
         val attempts = buildList {
             if (params.hasOptional) add(Attempt(withOptional = true, withReasoning = true))
             if (params.reasoningEffort != null) add(Attempt(withOptional = true, withReasoning = false))
@@ -331,7 +348,7 @@ class LlmClient(
 
         var lastError = "модель не ответила"
         for (attempt in attempts) {
-            val body = requestBody(messages, maxTokens, attempt).toString()
+            val body = requestBody(messages, maxTokens, attempt, jsonMode).toString()
             try {
                 val text = request(
                     "POST",
@@ -408,7 +425,8 @@ class LlmClient(
     private fun requestBody(
         messages: List<JsonObject>,
         maxTokens: Int,
-        attempt: Attempt
+        attempt: Attempt,
+        jsonMode: Boolean = true
     ): JsonObject = JsonObject().apply {
         addProperty("model", model.ifBlank { "local-model" })
         add("messages", JsonArray().apply { messages.forEach { add(it) } })
@@ -421,7 +439,7 @@ class LlmClient(
             params.frequencyPenalty?.let { addProperty("frequency_penalty", it) }
             params.seed?.let { addProperty("seed", it) }
             if (params.stream) addProperty("stream", true)
-            if (params.responseFormatJson) {
+            if (params.responseFormatJson && jsonMode) {
                 add("response_format", JsonObject().apply { addProperty("type", "json_object") })
             }
             if (params.stop.isNotEmpty()) {

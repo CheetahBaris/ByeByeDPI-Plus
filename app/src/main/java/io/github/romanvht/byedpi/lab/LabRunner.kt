@@ -1142,7 +1142,10 @@ class LabRunner(
         log(user)
         val timeoutOverride = if (llmProbeOk == false) 45_000 else 0
         val text = runCatching {
-            withContext(Dispatchers.IO) { client.chat(system, user, 700, timeoutOverride) }
+            // F7b: резюме — проза, не JSON. jsonMode=false убирает принудительный
+            // response_format, иначе сервер валидирует прозу как JSON и валит её
+            // в 502 structured_output_failed (лог lab_20261220_165935, строка 483).
+            withContext(Dispatchers.IO) { client.chat(system, user, 700, timeoutOverride, jsonMode = false) }
         }.getOrElse {
             log("Резюме модели не получено: ${it.message}")
             return ""
