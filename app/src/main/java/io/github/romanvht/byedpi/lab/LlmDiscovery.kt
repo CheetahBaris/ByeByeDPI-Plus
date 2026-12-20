@@ -26,7 +26,7 @@ import java.util.concurrent.atomic.AtomicInteger
  *    сервер доступен по кабелю и сеть для этого не нужна;
  *  - [ScanMode.WIFI] — только локальная сеть: шлюз, /24-подсети Wi-Fi/Ethernet,
  *    типовые адреса хотспотов и 127.0.0.1 (сервер на самом телефоне);
- *  - [ScanMode.BOTH] — Wi-Fi и USB, но без проверки «на телефоне» (по умолчанию).
+ *  - [ScanMode.BOTH] — Wi-Fi (включая 127.0.0.1) и USB (по умолчанию).
  *
  * Порт из поля «Адрес API» (если задан) добавляется к сканируемым портам во
  * всех режимах, а его хост — к хостам Wi-Fi/BOTH-ветки: сервер на нестандартном
@@ -67,19 +67,20 @@ object LlmDiscovery {
         val normalized = LlmClient.normalizeBaseUrl(rawUrl.orEmpty())
         val url = runCatching { URL(normalized) }.getOrNull() ?: return null
         val host = url.host.trim('[', ']').lowercase()
-            .let { if (it == "localhost" || it == "0.0.0.0") USB_HOST else it }
+            .let { if (it == "localhost" || it == "0.0.0.0" || it == "::1") USB_HOST else it }
         if (host.isBlank()) return null
         val port = if (url.port > 0) url.port else if (url.protocol == "https") 443 else 80
         return host to port
     }
 
     /**
-     * Порты, которые реально пробуется скан: стандартные + порт из поля
-     * «Адрес API» (нестандартный порт PocketPal/LM Studio должен попадать
-     * в скан, а не только в режим «Локально»).
+     * Порты сканирования: стандартные + порт из поля «Адрес API»
+     * (нестандартный порт PocketPal/LM Studio должен попадать в скан,
+     * а не только в режим «Локально»). Зеркалит расчёт scan() — если
+     * вызывающий передаёт свои ports, передавай их сюда же для лога.
      */
-    fun scanPortsFor(rawUrl: String?): List<Int> =
-        (DEFAULT_PORTS + listOfNotNull(parseEndpoint(rawUrl)?.second)).distinct()
+    fun scanPortsFor(rawUrl: String?, ports: List<Int> = DEFAULT_PORTS): List<Int> =
+        (ports.ifEmpty { listOf(1234) } + listOfNotNull(parseEndpoint(rawUrl)?.second)).distinct()
 
     private val COMMON_HOSTS = listOf(
         "192.168.43.1",   // Android hotspot
@@ -224,7 +225,8 @@ object LlmDiscovery {
         return listOf(
             Found(
                 url = normalized,
-                host = socketHost,
+                // url.host сохраняет скобки IPv6-литерала — корректный вид «host:port».
+                host = url.host,
                 port = urlPort,
                 models = models,
                 onDevice = true
@@ -258,14 +260,17 @@ object LlmDiscovery {
         }.isSuccess
         if (!reachable) return null
 
-        val base = "http://$host:$port"
+        // IPv6-литералы в URL требуют скобок (http://[::1]:1234);
+        // InetSocketAddress принимает и «голый» IPv6 — для connect скобки не нужны.
+        val hostLiteral = if (host.contains(':')) "[$host]" else host
+        val base = "http://$hostLiteral:$port"
         val models = fetchModels("$base/v1/models", network)
             ?: fetchModels("$base/models", network)
             ?: emptyList()
 
         return Found(
             url = "$base/v1",
-            host = host,
+            host = hostLiteral,
             port = port,
             models = models,
             isGateway = isGateway,
