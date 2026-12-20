@@ -217,7 +217,11 @@ class LabLogicTest {
         val systemText = SessionCompactor.content(history.first())
         assertFalse(systemText.contains(kb))
         assertFalse(systemText.contains("=== KNOWLEDGE BASE"))
-        assertEquals(PromptBuilder.responseFormat(), systemText)
+        // A9: база знаний убирается, но правила (CORE) остаются — без
+        // синтаксиса модель слепая; схемой ответа system больше не
+        // подставляется (старое деструктивное поведение убрано).
+        assertTrue(systemText.contains("=== SYNTAX ==="))
+        assertTrue(systemText.contains("=== RESPONSE FORMAT"))
     }
 
     @Test

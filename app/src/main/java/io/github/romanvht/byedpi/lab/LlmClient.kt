@@ -215,32 +215,71 @@ class LlmClient(
             try {
                 return perform(current, currentMax, timeoutOverrideMs)
             } catch (e: OutputTruncatedException) {
-                // F1: сервер оборвал ответ — запрошенный бюджет не влезает в
-                // остаток его контекста (контекст − промпт − запас). Уменьшаем
-                // бюджет к остатку и повторяем (до 2 раз); дефолты пользователя
-                // не трогаем — поправка временная, на этот запрос.
+                // A9 (вместо F1): при finish_reason=length сервер просит
+                // «increase the output budget» — уменьшение бюджета на 1 токен
+                // работало против этой подсказки (прогон 20261220-153005:
+                // 4096→4095→4094, затем капкан и отключение модели). Теперь:
+                // если бюджет влезает в остаток контекста — увеличиваем его
+                // (вдвое за шаг, не более остатка); если не влезает — сжимаем
+                // промпт. Дефолты пользователя не трогаем: поправка временная,
+                // на этот запрос.
                 val promptNow = SessionCompactor.estimate(current)
                 val headroom = if (effectiveContextTokens > 0) {
                     effectiveContextTokens - promptNow - 128
                 } else {
-                    currentMax - 1
+                    currentMax * 2
                 }
-                val newMax = minOf(currentMax - 1, headroom)
-                if (truncations >= 2 || newMax < 256) {
+                if (truncations >= 2) {
+                    // Два раза не помогло — честно объясняем, что к чему.
+                    // «Не влезает в контекст» говорим только когда это правда:
+                    // старое сообщение врало (2937+4094=7031 < 8192).
+                    val fits = effectiveContextTokens <= 0 ||
+                        promptNow + currentMax <= effectiveContextTokens
                     throw IllegalStateException(
-                        "Ответ модели обрезан сервером (finish_reason=length): " +
-                            "промпт ~$promptNow + ответ ≤$currentMax не влезает в контекст " +
-                            "$effectiveContextTokens. Уменьши кандидатов/сайты/повторы " +
-                            "либо подними контекст модели. Ответ сервера: ${e.message}",
+                        if (fits)
+                            "Ответ модели оборван сервером (finish_reason=length): " +
+                                "промпт ~$promptNow + ответ ≤$currentMax формально влезает " +
+                                "в контекст $effectiveContextTokens — вероятно, реальный " +
+                                "контекст сервера меньше настроенного или ответ модели " +
+                                "слишком длинный. Уменьши кандидатов/сайты/повторы либо " +
+                                "подними контекст модели (в LM Studio). " +
+                                "Ответ сервера: ${e.message}"
+                        else
+                            "Ответ модели обрезан сервером (finish_reason=length): " +
+                                "промпт ~$promptNow + ответ ≤$currentMax не влезает в " +
+                                "контекст $effectiveContextTokens. Уменьши кандидатов/" +
+                                "сайты/повторы либо подними контекст модели. " +
+                                "Ответ сервера: ${e.message}",
                         e
                     )
                 }
                 truncations++
-                onLog(
-                    "Ответ обрезался — повторяю с бюджетом ≤$newMax токенов " +
-                        "(промпт ~$promptNow, контекст $effectiveContextTokens)…"
-                )
-                currentMax = newMax
+                val oldMax = currentMax
+                if (headroom > oldMax) {
+                    currentMax = minOf(headroom, oldMax * 2)
+                    onLog(
+                        "Ответ обрезался — сервер просит больше выходного бюджета: " +
+                            "повторяю с бюджетом ≤$currentMax (промпт ~$promptNow, " +
+                            "контекст $effectiveContextTokens)…"
+                    )
+                } else {
+                    // Бюджет уже у остатка контекста: сжимаем промпт (если в
+                    // сессии есть история) и повторяем с бюджетом ≤ остатка.
+                    val target = (promptNow * 0.70).toInt().coerceAtLeast(512)
+                    SessionCompactor.compact(
+                        history,
+                        target - SessionCompactor.messageTokens(current.last()),
+                        onLog
+                    )
+                    historyTokens = SessionCompactor.estimate(history)
+                    current = build()
+                    currentMax = minOf(oldMax, headroom.coerceAtLeast(256))
+                    onLog(
+                        "Ответ обрезался — сжимаю промпт и повторяю с бюджетом " +
+                            "≤$currentMax (промпт ~$promptNow, " +
+                            "контекст $effectiveContextTokens)…"
+                    )
+                }
             } catch (e: ContextOverflowException) {
                 if (!session || overflows >= 3) {
                     throw IllegalStateException(

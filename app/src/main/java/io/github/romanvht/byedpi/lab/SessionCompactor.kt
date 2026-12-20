@@ -47,27 +47,37 @@ internal object SessionCompactor {
     ): Int {
         if (history.isEmpty()) return 0
 
-        // 1. System: при нехватке места убираем базу знаний, затем оставляем только схему.
+        // A9: жать нечего — нет ни одной пары user/assistant (только system /
+        // сводка). Прежнее обрезание system до одной JSON-схемы на первом
+        // запросе лишало модель синтаксиса (прогон 20261220-153005); проблему
+        // бюджета решает авторезка user-промпта в LabRunner.analyze(), а не
+        // правила в system.
+        if (history.none { role(it) != "system" && !isSummary(it) }) {
+            return estimate(history)
+        }
+
+        // 1. System: при нехватке места убираем базу знаний. Правила (CORE)
+        // не обрезаем никогда — без синтаксиса модель слепая.
         val sys = history.firstOrNull { role(it) == "system" }
         if (sys != null) {
-            var sysTokens = messageTokens(sys)
+            val sysTokens = messageTokens(sys)
             if (sysTokens > historyBudget) {
                 val text = content(sys)
                 val noKb = PromptBuilder.withoutKnowledge(text)
                 if (noKb != text && PromptBuilder.estimateTokens(noKb) < sysTokens) {
                     setContent(sys, noKb)
-                    sysTokens = messageTokens(sys)
-                    log("Сжатие: база знаний убрана из system (~$sysTokens токенов)")
-                }
-            }
-            if (sysTokens > historyBudget) {
-                val minimal = PromptBuilder.responseFormat()
-                if (PromptBuilder.estimateTokens(minimal) < sysTokens) {
-                    setContent(sys, minimal)
+                    val kept = messageTokens(sys)
                     log(
-                        "Сжатие: в system оставлена только схема ответа " +
-                            "(~${messageTokens(sys)} токенов)"
+                        "Сжатие: база знаний убрана из system (~${sysTokens - kept} " +
+                            "токенов), system осталась ~$kept"
                     )
+                    if (kept > historyBudget) {
+                        log(
+                            "Сжатие не помогло: system ~$kept всё ещё больше бюджета " +
+                                "~$historyBudget — правила не обрезаем, дальше решает " +
+                                "ретрай LlmClient/авторезка промпта"
+                        )
+                    }
                 }
             }
         }
