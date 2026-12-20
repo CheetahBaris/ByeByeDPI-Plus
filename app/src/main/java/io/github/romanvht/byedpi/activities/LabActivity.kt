@@ -1010,8 +1010,10 @@ class LabActivity : BaseActivity() {
             if (local) {
                 appendLog("Проверяю адрес из поля «Адрес API»: $enteredUrl …")
             } else {
+                val portsLabel =
+                    LlmDiscovery.scanPortsFor(baseUrl.text.toString()).joinToString("/")
                 appendLog(
-                    "Ищу сервер LLM (${LabNetwork.targetLabel(llmTarget)}, порты 1234/8080), " +
+                    "Ищу сервер LLM (${LabNetwork.targetLabel(llmTarget)}, порты $portsLabel), " +
                         "режим: ${scanOptions.first { it.first == scanMode }.second.lowercase()}…"
                 )
             }
@@ -1040,18 +1042,33 @@ class LabActivity : BaseActivity() {
             val found = result.getOrThrow()
             if (found.isEmpty()) {
                 connStatus.text = "Сервер LLM не найден"
+                // Адрес из поля в Wi-Fi/BOTH-режимах пробуется всегда — если и он
+                // не ответил, это отдельная улика: порт закрыт/фаервол/не та сеть
+                // (ping хоста не доказывает открытый TCP-порт).
+                val endpoint = LlmDiscovery.parseEndpoint(baseUrl.text.toString())
+                val endpointNote = if (
+                    !local && scanMode != ScanMode.USB &&
+                    endpoint != null && baseUrl.text.isNotBlank()
+                ) {
+                    "\nАдрес из поля ${endpoint.first}:${endpoint.second} тоже пробовался — " +
+                        "сервер не ответил по TCP. Сверь порт на экране сервера " +
+                        "PocketPal/LM Studio, проверь брандмауэр и изоляцию клиентов " +
+                        "роутера (AP isolation), что телефон в той же подсети."
+                } else ""
                 appendLog(
                     if (local) {
                         "Сервер не отвечает по адресу $enteredUrl. Проверь, что он " +
                             "запущен на телефоне, слушает нужный порт и открывает " +
                             "OpenAI API (/v1/models)."
                     } else {
-                        "Сервер не найден. Проверь: OpenAI-сервер запущен и слушает " +
-                            "порт 1234 (LM Studio) или 8080 (PocketPal); для LM Studio — " +
-                            "«Serve on Local Network» включён, ПК и телефон в одной " +
-                            "Wi-Fi-сети, брандмауэр не блокирует порты. Для кабеля: " +
-                            "adb reverse tcp:8080 tcp:8080. Если модель на телефоне — " +
-                            "выбери режим «Локально (адрес из поля)»."
+                        "Сервер не найден среди просканированных адресов и портов " +
+                            "(см. журнал выше). Проверь: сервер запущен и слушает " +
+                            "тот порт, что в поле «Адрес API» (стандартные: 1234 — " +
+                            "LM Studio, 8080 — PocketPal); «Serve on Local Network» " +
+                            "включён; телефон и сервер в одной Wi-Fi-сети; брандмауэр " +
+                            "не блокирует порт. Для кабеля: adb reverse tcp:<порт> " +
+                            "tcp:<порт>. Режим «Только Wi-Fi» теперь проверяет и " +
+                            "127.0.0.1 (сервер на самом телефоне).$endpointNote"
                     }
                 )
                 return@launch
@@ -1071,7 +1088,7 @@ class LabActivity : BaseActivity() {
                 applyFound(found.first())
             } else {
                 val labels = found.map { f ->
-                    "${f.host}:1234" +
+                    "${f.host}:${f.port}" +
                         (if (f.onDevice) "  (локальный адрес)" else "") +
                         (if (f.models.isEmpty()) "  (нет /v1/models)" else "  • ${f.models.size} моделей")
                 }.toTypedArray()
@@ -1095,11 +1112,8 @@ class LabActivity : BaseActivity() {
     private fun applyFound(found: LlmDiscovery.Found) {
         baseUrl.setText(found.url)
         setModels(found.models)
-        connStatus.text = if (found.onDevice) {
-            "Найден по адресу из поля: ${found.host} • моделей: ${found.models.size}"
-        } else {
-            "Найден: ${found.host} • моделей: ${found.models.size}"
-        }
+        connStatus.text = "Найден: ${found.host}:${found.port} • моделей: ${found.models.size}" +
+            (if (found.onDevice) "  (локальный адрес)" else "")
         appendLog("Выбран сервер: ${found.url}")
         updateNetSummary()
         savePrefs()
