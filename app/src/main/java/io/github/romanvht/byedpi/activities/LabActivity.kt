@@ -936,6 +936,10 @@ class LabActivity : BaseActivity() {
         val mem = runCatching { LabStore(applicationContext).loadMemoryText() }.getOrDefault("")
         if (mem.isBlank()) return
         memoryView.setText(mem)
+        // Синхронизируем prefs: иначе при пересоздании экрана (назад/вперёд,
+        // убийство процесса MIUI) loadPrefs вернёт пустое memory_text,
+        // записанное на старте прогона, и поле снова опустеет.
+        prefs.edit { putString("memory_text", mem) }
         appendLog("Память прогона обновлена — будет учтена в следующем запуске (${mem.length} символов)")
     }
 
