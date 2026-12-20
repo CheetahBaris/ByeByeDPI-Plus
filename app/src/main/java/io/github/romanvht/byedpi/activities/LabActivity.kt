@@ -722,7 +722,7 @@ class LabActivity : BaseActivity() {
             port = 1081,
             timeoutSec = number(timeout, 6, 2, 30).toLong(),
             maxCandidates = number(candidates, 10, 2, 30),
-            maxTokens = number(maxTokens, 1200, 200, 8000),
+            maxTokens = number(maxTokens, 1200, 200, 16384),
             contextTokens = number(contextTokens, 8192, 0, 131072),
             llmTimeoutSec = number(llmTimeout, 300, 10, 1800),
             knowledgeBase = if (useKnowledge.isChecked) knowledgeBase.text.toString() else "",
@@ -1407,7 +1407,7 @@ class LabActivity : BaseActivity() {
         val kb = if (useKb) knowledgeBase.text.toString().trim() else ""
         val kbTokens = if (kb.isEmpty()) 0 else PromptBuilder.estimateTokens(kb)
         val promptTokens = formatTokens + systemTokens + kbTokens
-        val answer = number(maxTokens, 1200, 200, 8000)
+        val answer = number(maxTokens, 1200, 200, 16384)
         val context = number(contextTokens, 8192, 0, 131072)
         promptBudget.text = getString(
             R.string.lab_prompt_budget,
