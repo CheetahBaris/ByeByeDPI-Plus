@@ -311,6 +311,14 @@
     <string name="stats_hits">hits</string>
     <string name="stats_groups_header">Strategy Groups</string>
     <string name="stats_groups_empty">Start VPN or Proxy to inspect live ciadpi group counters.</string>
+    <string name="diagnostic_export">Export report</string>
+    <string name="stats_advice_title">ADVICE — engine counters</string>
+    <string name="stats_advice_empty">All counters are zero — the engine has not noticed anything yet.</string>
+    <string name="stats_advice_decode_torst">torst: DPI kills connections before any response. If ret=0 — add a retransmit trigger (-A ...,ret=N).</string>
+    <string name="stats_advice_decode_tls">tls_err: TLS handshake errors — DPI blocks ClientHello/SNI.</string>
+    <string name="stats_advice_decode_redirect">redirect: DPI intercepts TLS (HTTP redirects visible). Fake SNI / split helps.</string>
+    <string name="stats_advice_decode_connect">connect: connection errors — timeouts or silent drop.</string>
+    <string name="stats_advice_decode_ret">ret: retransmit trigger fired (-A ret=N) — it works.</string>
     <string name="stats_group">Group</string>
     <string name="stats_calls">Calls</string>
     <string name="stats_fails">Fails</string>

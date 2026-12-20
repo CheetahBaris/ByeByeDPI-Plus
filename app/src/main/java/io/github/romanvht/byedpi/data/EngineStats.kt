@@ -160,4 +160,11 @@ object EngineStatsBridge {
 
     @Volatile
     var fetchDohStats: (() -> String)? = null
+
+    /**
+     * Последний разобранный снимок статистики (A5.2): не suspend-источник для
+     * DiagnosticUtils — сервис заполняет его при каждом fetchLiveStats.
+     */
+    @Volatile
+    var lastStats: EngineStats? = null
 }

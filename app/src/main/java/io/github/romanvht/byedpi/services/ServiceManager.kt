@@ -110,11 +110,12 @@ object ServiceManager {
             session?.takeIf { !it.stopping }?.engine
         } ?: run {
             lastDohStatsSummary = ""
+            EngineStatsBridge.lastStats = null
             return null
         }
         val (json, doh) = activeEngine.queryStats() ?: return null
         lastDohStatsSummary = doh
-        return EngineStats.fromJson(json)
+        return EngineStats.fromJson(json).also { EngineStatsBridge.lastStats = it }
     }
 
     suspend fun handleAction(context: Context, action: String, mode: Mode, sourcePid: Int = 0) {

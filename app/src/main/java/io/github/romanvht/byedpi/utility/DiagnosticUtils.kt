@@ -6,6 +6,7 @@ import android.system.Os
 import io.github.romanvht.byedpi.BuildConfig
 import io.github.romanvht.byedpi.R
 import io.github.romanvht.byedpi.core.ByeDpiProxyUIPreferences
+import io.github.romanvht.byedpi.data.EngineStatsBridge
 import io.github.romanvht.byedpi.data.Mode
 import io.github.romanvht.byedpi.data.PrivateDnsState
 import io.github.romanvht.byedpi.services.ServiceManager
@@ -95,6 +96,11 @@ object DiagnosticUtils {
             appendLine(value(context, R.string.bye_dpi_proxy_ip_setting, ip))
             appendLine(value(context, R.string.byedpi_proxy_port_setting, port))
 
+            // A5.2: ADVICE-сводка движка (последний снимок статистики сервиса).
+            appendLine()
+            appendLine("ADVICE:")
+            appendLine(adviceLine())
+
             appendLine()
             appendLine(context.getString(R.string.permission_category))
             appendLine(value(
@@ -150,6 +156,21 @@ object DiagnosticUtils {
             ))
             append(value(context, R.string.domain_lists, activeLists))
         }
+    }
+
+    /**
+     * ADVICE-сводка одной строкой (A5.2): только ненулевые счётчики движка.
+     * Источник — последний снимок сервиса (EngineStatsBridge.lastStats).
+     */
+    private fun adviceLine(): String {
+        val advice = EngineStatsBridge.lastStats?.advice ?: return "—"
+        val parts = ArrayList<String>()
+        if (advice.torst > 0) parts.add("torst=${advice.torst}")
+        if (advice.tlsErr > 0) parts.add("tls_err=${advice.tlsErr}")
+        if (advice.redirect > 0) parts.add("redirect=${advice.redirect}")
+        if (advice.connect > 0) parts.add("connect=${advice.connect}")
+        if (advice.ret > 0) parts.add("ret=${advice.ret}")
+        return if (parts.isEmpty()) "all counters zero" else parts.joinToString(" ")
     }
 
     private fun deviceName(): String = listOf(Build.MANUFACTURER, Build.MODEL)

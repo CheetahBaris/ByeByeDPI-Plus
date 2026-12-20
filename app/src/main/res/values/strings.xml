@@ -311,6 +311,14 @@
     <string name="stats_hits">попаданий</string>
     <string name="stats_groups_header">Группы стратегий</string>
     <string name="stats_groups_empty">Запустите VPN или Прокси, чтобы видеть счётчики групп ciadpi в реальном времени.</string>
+    <string name="diagnostic_export">Экспорт отчёта</string>
+    <string name="stats_advice_title">ADVICE — счётчики движка</string>
+    <string name="stats_advice_empty">Все счётчики нулевые — движок пока ничего не заметил.</string>
+    <string name="stats_advice_decode_torst">torst: DPI обрывает соединения до ответа. Если ret=0 — добавь триггер переотправки (-A ...,ret=N).</string>
+    <string name="stats_advice_decode_tls">tls_err: ошибки TLS-рукопожатия — DPI блокирует ClientHello/SNI.</string>
+    <string name="stats_advice_decode_redirect">redirect: DPI перехватывает TLS (видны HTTP-редиректы). Помогают fake SNI / сплит.</string>
+    <string name="stats_advice_decode_connect">connect: ошибки соединения — таймауты или «тихий» дроп.</string>
+    <string name="stats_advice_decode_ret">ret: сработал триггер переотправки (-A ret=N) — значит, работает.</string>
     <string name="stats_group">Группа</string>
     <string name="stats_calls">Вызовов</string>
     <string name="stats_fails">Сбоев</string>

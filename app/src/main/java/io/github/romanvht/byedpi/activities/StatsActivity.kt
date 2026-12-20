@@ -17,6 +17,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.textview.MaterialTextView
 import io.github.romanvht.byedpi.R
+import io.github.romanvht.byedpi.data.AdviceStats
 import io.github.romanvht.byedpi.data.AppStatus
 import io.github.romanvht.byedpi.data.EngineStats
 import io.github.romanvht.byedpi.data.EngineStatsBridge
@@ -24,7 +25,7 @@ import io.github.romanvht.byedpi.data.GroupStats
 import io.github.romanvht.byedpi.databinding.ActivityStatsBinding
 import io.github.romanvht.byedpi.services.ServiceManager
 import io.github.romanvht.byedpi.services.appStatus
-import io.github.romanvht.byedpi.utility.ClipboardUtils
+import io.github.romanvht.byedpi.utility.ExportUtils
 import io.github.romanvht.byedpi.utility.NetworkProfileUtils
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -70,9 +71,11 @@ class StatsActivity : BaseActivity() {
             }
         }
 
-        binding.btnCopy.setOnClickListener {
-            val report = buildClipboardReport()
-            ClipboardUtils.copy(this, report, "byebyedpi_stats", showToast = true)
+        // A5.3: экспорт отчёта файлом (FileProvider) вместо копирования в буфер.
+        binding.btnExport.setOnClickListener {
+            val report = buildReport()
+            val file = ExportUtils.writeLog(this, "stats_report", report)
+            ExportUtils.shareFile(this, getString(R.string.stats_title), file)
         }
 
         lifecycleScope.launch {
@@ -177,7 +180,44 @@ class StatsActivity : BaseActivity() {
         val groupsTitle = getString(R.string.stats_groups_header)
         binding.tvGroupsHeader.text = "$groupsTitle (${effective.groups.size})"
 
+        renderAdvice(effective.advice)
         renderGroups(effective.groups)
+    }
+
+    /**
+     * Блок ADVICE (A5.1): пять счётчиков движка (только ненулевые) + расшифровка
+     * простыми словами. Формулировки — из знаний PromptBuilder (ADVICE-секция).
+     */
+    private fun renderAdvice(advice: AdviceStats) {
+        val parts = ArrayList<String>()
+        if (advice.torst > 0) parts.add("torst=${advice.torst}")
+        if (advice.tlsErr > 0) parts.add("tls_err=${advice.tlsErr}")
+        if (advice.redirect > 0) parts.add("redirect=${advice.redirect}")
+        if (advice.connect > 0) parts.add("connect=${advice.connect}")
+        if (advice.ret > 0) parts.add("ret=${advice.ret}")
+        binding.tvAdviceValue.text =
+            if (parts.isEmpty()) getString(R.string.stats_advice_empty)
+            else parts.joinToString("  ")
+
+        val container = binding.adviceDecode
+        container.removeAllViews()
+        val secondaryColor = resolveThemeColor(android.R.attr.textColorSecondary, Color.DKGRAY)
+        val decodeStrings = listOf(
+            advice.torst to R.string.stats_advice_decode_torst,
+            advice.tlsErr to R.string.stats_advice_decode_tls,
+            advice.redirect to R.string.stats_advice_decode_redirect,
+            advice.connect to R.string.stats_advice_decode_connect,
+            advice.ret to R.string.stats_advice_decode_ret
+        )
+        for ((count, res) in decodeStrings) {
+            if (count <= 0) continue
+            container.addView(MaterialTextView(this).apply {
+                text = getString(res)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                setTextColor(secondaryColor)
+                setPadding(0, dp(2), 0, dp(2))
+            })
+        }
     }
 
     private fun renderGroups(groups: List<GroupStats>) {
@@ -300,7 +340,7 @@ class StatsActivity : BaseActivity() {
         }
     }
 
-    private fun buildClipboardReport(): String {
+    private fun buildReport(): String {
         val stats = lastStats
         val (serviceStatus, mode) = appStatus
         val running = stats?.running ?: (serviceStatus == AppStatus.Running)
@@ -315,6 +355,14 @@ class StatsActivity : BaseActivity() {
                 appendLine("IP Cache: ${stats.ipCacheCount} entries")
                 appendLine("Host Autolearn Cache: ${stats.hostCacheCount} entries, ${stats.hostCacheHits} hits")
                 appendLine("Auto-TTL Cache: ${stats.autoTtlCount} entries, ${stats.autoTtlHits} hits")
+                val advice = stats.advice
+                val adviceParts = ArrayList<String>()
+                if (advice.torst > 0) adviceParts.add("torst=${advice.torst}")
+                if (advice.tlsErr > 0) adviceParts.add("tls_err=${advice.tlsErr}")
+                if (advice.redirect > 0) adviceParts.add("redirect=${advice.redirect}")
+                if (advice.connect > 0) adviceParts.add("connect=${advice.connect}")
+                if (advice.ret > 0) adviceParts.add("ret=${advice.ret}")
+                appendLine("ADVICE: ${if (adviceParts.isEmpty()) "all counters zero" else adviceParts.joinToString(" ")}")
                 appendLine("Groups (${stats.groups.size}):")
                 for (g in stats.groups) {
                     val label = if (g.comment.isNotBlank()) " (${g.comment})" else ""
