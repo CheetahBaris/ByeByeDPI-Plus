@@ -322,6 +322,9 @@
     <string name="lab_use_session_hint">Quy tắc, system prompt và cơ sở tri thức chỉ được gửi trong request đầu. Các vòng sau model nhận lịch sử hội thoại và dữ liệu mới của vòng. Khi ngữ cảnh tràn, lịch sử cũ tự động nén thành tóm tắt.</string>
     <string name="lab_detailed_analysis">Phân tích chi tiết từ LLM</string>
     <string name="lab_detailed_analysis_hint">BẬT: model trả về phân tích đầy đủ của vòng (tóm tắt, phát hiện, giả thuyết). TẮT (mặc định): chỉ chiến lược — câu trả lời ngắn hơn, ít rủi ro bị cắt theo giới hạn token.</string>
+    <string name="lab_memory_title">Bộ nhớ các lần chạy trước</string>
+    <string name="lab_use_memory">Dùng bộ nhớ các lần chạy trước</string>
+    <string name="lab_memory_hint">Kết luận và phát hiện từ các lần chạy LLM trước. Sau mỗi lần chạy, ô này tự được điền; bạn có thể sửa hoặc xóa nội dung. Được đưa vào prompt để model không lặp lại các cách tiếp cận đã chết.</string>
     <string name="lab_system_prompt_hint">Quy tắc cốt lõi cho model: vai trò, cú pháp ciadpi, chẩn đoán. Schema JSON tự động thêm vào để phản hồi còn parse được. Nếu bỏ mark, các quy tắc này không gửi.</string>
     <string name="lab_kb_title">Cơ sở tri thức cho LLM</string>
     <string name="lab_kb_use">Gửi cơ sở tri thức trong system prompt</string>

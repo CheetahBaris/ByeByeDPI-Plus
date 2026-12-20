@@ -49,6 +49,11 @@ data class LabConfig(
     /** A10-1: подробный анализ LLM. false — модель возвращает только стратегии
      *  (компактная схема); true — полная схема из 7 полей. */
     val detailedAnalysis: Boolean = false,
+    /** A10-2: использовать память прошлых прогонов (sec Memory of previous
+     *  runs в user-промпте). */
+    val useMemory: Boolean = true,
+    /** Текст памяти прошлых прогонов (редактируемый, из LabStore/prefs). */
+    val memory: String = "",
     /** Необязательные параметры REST API; по умолчанию не отправляются. */
     val llmParams: LlmParams = LlmParams.EMPTY,
     val reuseBaseline: Boolean = true,

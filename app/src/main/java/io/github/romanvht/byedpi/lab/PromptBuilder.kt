@@ -131,7 +131,10 @@ object PromptBuilder {
         historyLimit: Int = 3,
         /** A9: максимум строк таблицы результатов (0 = все). Хвост по score
          *  убирается первым при нехватке контекста; best и baseline остаются. */
-        maxResultRows: Int = 0
+        maxResultRows: Int = 0,
+        /** A10-2: память прошлых прогонов (выводы, что уже проверено).
+         *  Пустая = секция не добавляется. */
+        memory: String = ""
     ): String {
         val sites = run.sites
         val sb = StringBuilder()
@@ -231,6 +234,15 @@ object PromptBuilder {
             history.takeLast(historyLimit.coerceAtLeast(1)).forEach {
                 sb.append("- ").append(it.take(140)).append('\n')
             }
+        }
+
+        // A10-2: память прошлых прогонов — чтобы модель не повторяла
+        // заведомо мёртвые подходы из предыдущих запусков.
+        if (memory.isNotBlank()) {
+            sb.append("\n## Memory of previous runs\n")
+            sb.append("Conclusions from earlier runs on this device/network. ")
+            sb.append("Do NOT re-test approaches already marked dead; build on what worked.\n")
+            sb.append(memory.trim()).append('\n')
         }
 
         if (tried.isNotEmpty()) {

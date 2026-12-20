@@ -99,6 +99,10 @@ class LabRunner(
     /** Все результаты сессии: пул кандидатов для confirm с demote (фаза 4 b4). */
     private val sessionResults = ArrayList<StrategyResult>()
 
+    /** A10-2: структурные анализы раундов текущего прогона — для памяти
+     *  следующего запуска (сохраняются в LabStore.memory.txt). */
+    private val runAnalyses = ArrayList<LlmAnalysis>()
+
     /** Нормализованные стратегии из встроенной базы: для них разрешён -d1. */
     private val d1Allowed = HashSet<String>()
 
@@ -652,6 +656,15 @@ class LabRunner(
         )
         runCatching { store.saveResult(result) }
 
+        // A10-2: память прогона — выводы (анализы модели + итоговое резюме)
+        // сохраняются для следующего запуска. Прогон без модели (пустые
+        // анализы и пустое резюме) существующую память НЕ перезаписывает.
+        if (runAnalyses.isNotEmpty() || modelSummary.isNotBlank()) {
+            val memory = buildRunMemory(result)
+            runCatching { store.saveMemory(memory) }
+            log("Память прогона сохранена для следующего запуска (${memory.length} символов)")
+        }
+
         if (topStrategies.isNotEmpty()) {
             log("Топ стратегий (${topStrategies.size}) для следующего запуска:")
             topStrategies.forEachIndexed { i, s -> log("  ${i + 1}. $s") }
@@ -933,7 +946,8 @@ class LabRunner(
                 minImprovement = cfg.minImprovement,
                 triedLimit = triedLimit,
                 historyLimit = historyLimit,
-                maxResultRows = maxResultRows
+                maxResultRows = maxResultRows,
+                memory = if (cfg.useMemory) cfg.memory else ""
             )
             // В одной сессии system/правила/база уже лежат в истории:
             // повторно их не отправляем и не считаем как новые токены.
@@ -1091,8 +1105,44 @@ class LabRunner(
             history.add("${run.id}: ${analysis.summary.take(220)}")
             while (history.size > 8) history.removeAt(0)
         }
+        runAnalyses.add(analysis)
         return analysis
     }
+
+    /**
+     * A10-2: текст памяти прогона для следующего запуска. Короткий набор
+     * выводов: лучшая стратегия и вердикт, гипотезы и находки модели по
+     * раундам, итоговое резюме. Текст редактируется пользователем в поле
+     * «Память прошлых прогонов» на экране Lab.
+     */
+    private fun buildRunMemory(result: LabResult): String = buildString {
+        append("Прошёл прогон: лучшая `").append(result.bestStrategy.ifBlank { "нет" })
+            .append("` (").append(pct(result.bestScore)).append("), раундов ")
+            .append(result.rounds).append(", остановка: ").append(result.stopReason).append('\n')
+        if (result.verdict.isNotBlank()) {
+            append("Вердикт: ").append(result.verdict).append('\n')
+        }
+        runAnalyses.forEachIndexed { i, a ->
+            append("\nАнализ раунда ").append(i + 1).append(":\n")
+            if (a.summary.isNotBlank()) {
+                append("- ").append(a.summary.take(300)).append('\n')
+            }
+            a.hypotheses.take(3).forEach {
+                if (it.isNotBlank()) append("- гипотеза: ").append(it.take(160)).append('\n')
+            }
+            a.findings.take(4).forEach { f ->
+                if (f.arg.isNotBlank()) {
+                    append("- ").append(f.arg).append(": ").append(f.effect.take(120))
+                    if (f.confidence.isNotBlank()) append(" (").append(f.confidence).append(')')
+                    append('\n')
+                }
+            }
+        }
+        if (result.modelSummary.isNotBlank()) {
+            append("\nИтог прогона (модель):\n")
+            append(result.modelSummary.trim().take(1200)).append('\n')
+        }
+    }.trim()
 
     /**
      * Итоговое резюме прогона в модель. Отправляется всегда, когда клиент
@@ -1348,6 +1398,11 @@ class LabRunner(
                 } else {
                     "краткий — только стратегии (компактная схема)"
                 }
+        )
+        log(
+            "Память прошлых прогонов: " +
+                if (!cfg.useMemory || cfg.memory.isBlank()) "выкл"
+                else "вкл (${cfg.memory.length} символов)"
         )
         log(
             "База знаний: " +

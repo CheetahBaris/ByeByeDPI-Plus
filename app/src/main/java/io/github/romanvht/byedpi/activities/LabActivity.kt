@@ -115,6 +115,9 @@ class LabActivity : BaseActivity() {
     private lateinit var systemPromptResetBtn: Button
     private lateinit var useSession: CheckBox
     private lateinit var detailedAnalysis: CheckBox
+    private lateinit var useMemory: CheckBox
+    private lateinit var memoryView: EditText
+    private lateinit var memoryExpandBtn: Button
     private lateinit var promptBudget: TextView
     private lateinit var sitesExpandBtn: Button
     private lateinit var strategiesExpandBtn: Button
@@ -375,6 +378,9 @@ class LabActivity : BaseActivity() {
         systemPromptResetBtn = findViewById(R.id.labSystemPromptResetBtn)
         useSession = findViewById(R.id.labUseSession)
         detailedAnalysis = findViewById(R.id.labDetailedAnalysis)
+        useMemory = findViewById(R.id.labUseMemory)
+        memoryView = findViewById(R.id.labMemory)
+        memoryExpandBtn = findViewById(R.id.labMemoryExpandBtn)
         promptBudget = findViewById(R.id.labPromptBudget)
         kbExpandBtn = findViewById(R.id.labKbExpandBtn)
         kbResetBtn = findViewById(R.id.labKbResetBtn)
@@ -421,6 +427,9 @@ class LabActivity : BaseActivity() {
         }
         strategiesExpandBtn.setOnClickListener {
             showFullscreenEditor(getString(R.string.lab_strategies_title), strategies)
+        }
+        memoryExpandBtn.setOnClickListener {
+            showFullscreenEditor(getString(R.string.lab_memory_title), memoryView)
         }
         kbExpandBtn.setOnClickListener {
             showFullscreenEditor(getString(R.string.lab_kb_title), knowledgeBase)
@@ -737,6 +746,8 @@ class LabActivity : BaseActivity() {
             useSystemPrompt = useSystemPrompt.isChecked,
             useSession = useSession.isChecked,
             detailedAnalysis = detailedAnalysis.isChecked,
+            useMemory = useMemory.isChecked,
+            memory = memoryView.text.toString(),
             llmParams = collectLlmParams(),
             reuseBaseline = reuseBaseline.isChecked,
             autoApply = autoApply.isChecked,
@@ -862,6 +873,9 @@ class LabActivity : BaseActivity() {
             }
         }
 
+        // A10-2: обновить поле «Память прошлых прогонов» памятью этого прогона.
+        refreshMemoryField()
+
         // Применять можно только подтверждённую стратегию (вердикт FOUND);
         // не подтверждённые результаты — шум одного прогона.
         val applyAllowed = verdictEnum == Verdict.FOUND && result.bestStrategy.isNotBlank()
@@ -907,6 +921,17 @@ class LabActivity : BaseActivity() {
         strategies.setSelection(updated.length)
         prefs.edit { putString("strategies", updated) }
         appendLog("Топ записан в поле «Свои стратегии»: $top")
+    }
+
+    /**
+     * A10-2: показать в поле памяти текст, сохранённый прогоном (LabStore
+     * memory.txt). Пустая память (прогон без модели) поле не трогает.
+     */
+    private fun refreshMemoryField() {
+        val mem = runCatching { LabStore(applicationContext).loadMemoryText() }.getOrDefault("")
+        if (mem.isBlank()) return
+        memoryView.setText(mem)
+        appendLog("Память прогона обновлена — будет учтена в следующем запуске (${mem.length} символов)")
     }
 
     private fun setRunning(running: Boolean) {
@@ -1684,6 +1709,14 @@ class LabActivity : BaseActivity() {
         )
         useSession.isChecked = prefs.getBoolean("use_session", true)
         detailedAnalysis.isChecked = prefs.getBoolean("detailed_analysis", false)
+        // A10-2: память — сначала сохранённый текст пользователя, иначе память
+        // последнего прогона из LabStore (memory.txt).
+        useMemory.isChecked = prefs.getBoolean("use_memory", true)
+        val savedMemory = prefs.getString("memory_text", "").orEmpty()
+        memoryView.setText(
+            if (savedMemory.isNotBlank()) savedMemory
+            else runCatching { LabStore(this).loadMemoryText() }.getOrDefault("")
+        )
         updateSystemPromptEnabled()
 
         select(
@@ -1787,6 +1820,8 @@ class LabActivity : BaseActivity() {
             putString("system_prompt", systemPromptInput.text.toString())
             putBoolean("use_session", useSession.isChecked)
             putBoolean("detailed_analysis", detailedAnalysis.isChecked)
+            putBoolean("use_memory", useMemory.isChecked)
+            putString("memory_text", memoryView.text.toString())
             putString("scan_mode", selected(scanModeSpinner, scanOptions, ScanMode.BOTH).name)
             putString("llm_net", selected(llmNetSpinner, llmOptions, NetTarget.AUTO).name)
             putString("test_net", selected(testNetSpinner, testOptions, NetTarget.SYSTEM).name)

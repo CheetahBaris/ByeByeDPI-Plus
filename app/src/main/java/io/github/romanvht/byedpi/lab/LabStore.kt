@@ -28,6 +28,16 @@ class LabStore(private val ctx: Context) {
     private val bestFile: File get() = File(dir, "best.json")
     private val resultFile: File get() = File(dir, "last-result.json")
 
+    /** A10-2: память прошлых прогонов — текстовые выводы для следующего запуска. */
+    private val memoryFile: File get() = File(dir, "memory.txt")
+
+    fun saveMemory(text: String) {
+        runCatching { memoryFile.writeText(text) }
+    }
+
+    fun loadMemoryText(): String =
+        runCatching { memoryFile.readText() }.getOrDefault("")
+
     fun saveRun(run: LabRun): File {
         val f = File(dir, "run-${run.id}.json")
         f.writeText(gson.toJson(run), Charsets.UTF_8)
