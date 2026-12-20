@@ -62,6 +62,10 @@ class LabJournal(
     private val infoColor = resolveAttr(android.R.attr.colorPrimary)
     private val neutralColor = resolveAttr(android.R.attr.textColorSecondary)
     private val bodyTextColor = resolveAttr(android.R.attr.textColorPrimary)
+    /** F5: тонированный фон обычных ADVICE-чипов. */
+    private val surfaceColor = resolveAttr(
+        com.google.android.material.R.attr.colorSurface
+    )
 
     /**
      * Тема отдаёт textColor* не literal-цветом, а ссылкой на ColorStateList:
@@ -345,20 +349,21 @@ class LabJournal(
         }
         val adviceMatch = ADVICE_RE.find(line)
         if (adviceMatch != null && RESULT_RE.containsMatchIn(line)) {
-            // Строка результата с ADVICE (A4.3): стратегия + счёт + чипы.
-            val row = LinearLayout(context).apply {
+            // F5: вертикальный стек — сверху полный текст результата (на всю
+            // ширину), снизу отдельная строка ADVICE-чипов (wrap).
+            val stack = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+            }
+            stack.addView(bodyLine(line.substringBefore("  ADVICE:"), color))
+            val chips = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(2), 0, 0)
             }
-            val tv = bodyLine(line.substringBefore("  ADVICE:"), color)
-            row.addView(
-                tv,
-                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            )
             for ((key, value) in parseAdvicePairs(adviceMatch.groupValues[1])) {
-                row.addView(adviceChip(key, value))
+                chips.addView(adviceChip(key, value))
             }
-            card.body.addView(row)
+            stack.addView(chips)
+            card.body.addView(stack)
         } else {
             card.body.addView(bodyLine(line, color))
         }
@@ -374,7 +379,11 @@ class LabJournal(
         setPadding(0, dp(1), 0, dp(1))
     }
 
-    /** Чип ADVICE-счётчика (A4.3): torst/redirect подсвечиваются при высоких значениях. */
+    /**
+     * Чип ADVICE-счётчика (A4.3 + F5): единый стиль — скруглённые, тонированный
+     * фон (hot: warnColor с тёмным текстом; обычный: surface + обводка),
+     * одинаковые паддинги и отступы.
+     */
     private fun adviceChip(key: String, value: Int): TextView {
         val hot = (key == "torst" || key == "redirect") && value >= 3
         return TextView(context).apply {
@@ -382,20 +391,20 @@ class LabJournal(
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f)
             typeface = Typeface.MONOSPACE
             setTextColor(if (hot) 0xFF1B1B1B.toInt() else neutralColor)
-            setPadding(dp(5), dp(1), dp(5), dp(1))
+            setPadding(dp(6), dp(2), dp(6), dp(2))
             background = GradientDrawable().apply {
-                cornerRadius = dp(8).toFloat()
+                cornerRadius = dp(9).toFloat()
                 if (hot) {
                     setColor(warnColor)
                 } else {
-                    setColor(0x00000000)
+                    setColor(surfaceColor)
                     setStroke(dp(1), neutralColor)
                 }
             }
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { marginStart = dp(4) }
+            ).apply { marginEnd = dp(4) }
         }
     }
 
@@ -422,14 +431,13 @@ class LabJournal(
     private fun updateSummary(card: Card) {
         val parts = ArrayList<String>()
         if (card.bestTotal > 0) {
+            // F5: свёрнутая сводка — только «лучшая: N/M · P%» без стратегии
+            // (не влезает в одну строку; в развёрнутой карточке видна полностью).
             val isBaseline = card.title.startsWith("Baseline")
             buildString {
                 if (!isBaseline) append("лучшая: ")
                 append(card.bestOk).append("/").append(card.bestTotal)
                 if (card.bestPct >= 0) append(" · ").append(card.bestPct.toInt()).append("%")
-                if (!isBaseline && card.bestStrategy.isNotBlank()) {
-                    append(" · ").append(card.bestStrategy)
-                }
             }.let { parts.add(it) }
         }
         if (card.errors > 0) parts.add("${card.errors} ош.")
