@@ -305,12 +305,17 @@ class LabJournal(
 
     private fun appendBody(line: String) {
         val card = current ?: openCard("Подбор", expanded = true)
+        // A8: цитата модели (карточка «LLM: …») — её текст не системные ошибки:
+        // в резюме модели легитимно встречаются «проваливаются/ошибка/таймаут».
+        // Не считаем их ошибками и не красим красным — иначе карточка выглядит
+        // провалившейся, хотя модель ответила нормально.
+        val isQuote = card.title.startsWith("LLM:")
         val color = when {
-            ERROR_RE.containsMatchIn(line) -> {
+            !isQuote && ERROR_RE.containsMatchIn(line) -> {
                 card.errors++
                 errorColor
             }
-            WARN_RE.containsMatchIn(line) -> warnColor
+            !isQuote && WARN_RE.containsMatchIn(line) -> warnColor
             SUCCESS_RE.containsMatchIn(line) -> successColor
             LLM_RE.containsMatchIn(line) -> infoColor
             else -> bodyTextColor
@@ -414,6 +419,13 @@ class LabJournal(
             .toList()
 
     private fun applyStatus(card: Card) {
+        // A8: карточка-цитата модели всегда держит infoColor — её текст (даже
+        // со словами «провал/ошибка») не должен красить точку в красный или
+        // янтарный: это ответ модели, а не сбой системы.
+        if (card.title.startsWith("LLM:")) {
+            (card.dot.background as? GradientDrawable)?.setColor(infoColor)
+            return
+        }
         val color = when {
             card.errors > 0 && card.status == Status.RUNNING -> Status.WARN
             else -> card.status
