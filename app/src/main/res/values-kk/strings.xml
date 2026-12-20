@@ -263,6 +263,8 @@
 
     <string name="lab_network_title">Желі</string>
     <string name="lab_llm_network_hint">Модельге (LM Studio) қалай қатынау</string>
+    <string name="lab_test_network_hint">Тест желісі: пробалар қандай желі арқылы жүреді. «Жүйелік» — телефон әдетте қалай қатынса.</string>
+    <string name="lab_bring_up_network">Желі белсенді болмаса, қосуға тырысу</string>
     <string name="lab_show_networks_btn">Желілерді көрсету</string>
     <string name="lab_network_hint">Сайттар телефон желісі арқылы тексеріледі. Модель үшін LM Studio-ға қатынауға болатын желіні таңдаңыз: Wi-Fi-да компьютер мен телефон бір желіде; кабельде — USB немесе жоғарыдағы мекенжай. «Wi-Fi көмекші»/мобильді деректерге автоауысуды өшіріңіз, әйтпесе жүйе трафикті өздігінен ауыстыруы мүмкін.</string>
 

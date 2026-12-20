@@ -264,6 +264,8 @@
 
     <string name="lab_network_title">Mạng</string>
     <string name="lab_llm_network_hint">Đi tới model (LM Studio) qua</string>
+    <string name="lab_test_network_hint">Mạng kiểm tra: probe chạy qua mạng nào. \"Hệ thống\" — mạng điện thoại dùng bình thường.</string>
+    <string name="lab_bring_up_network">Tự bật mạng nếu chưa kích hoạt</string>
     <string name="lab_show_networks_btn">Hiện mạng</string>
     <string name="lab_network_hint">Các site được kiểm tra qua mạng của điện thoại. Với model, hãy chọn mạng truy cập được LM Studio: qua Wi-Fi — máy tính và điện thoại cùng mạng; qua cáp — USB hoặc địa chỉ ở trên. Tắt «Wi-Fi assistant»/tự chuyển sang dữ liệu di động, nếu không hệ thống có thể tự đổi hướng lưu lượng.</string>
 

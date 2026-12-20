@@ -636,6 +636,26 @@
                                 android:layout_width="match_parent"
                                 android:layout_height="48dp" />
 
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="10dp"
+                                android:text="@string/lab_test_network_hint"
+                                android:textColor="?android:textColorSecondary"
+                                android:textSize="11sp" />
+
+                            <Spinner
+                                android:id="@+id/labTestNet"
+                                android:layout_width="match_parent"
+                                android:layout_height="48dp" />
+
+                            <com.google.android.material.checkbox.MaterialCheckBox
+                                android:id="@+id/labBringUp"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp"
+                                android:text="@string/lab_bring_up_network" />
+
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/labShowNetBtn"
                                 style="@style/Widget.MaterialComponents.Button.OutlinedButton"

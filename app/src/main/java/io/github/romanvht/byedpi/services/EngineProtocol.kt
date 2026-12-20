@@ -13,6 +13,7 @@ internal object EngineProtocol {
     const val CONFIGURED = 8
     const val GET_STATS = 9
     const val STATS_REPLY = 10
+    const val SET_NETWORK = 11
 
     const val CONTROL_ACTION = "${BuildConfig.APPLICATION_ID}.ENGINE"
     const val BOUND_CONTROL_ACTION = "${BuildConfig.APPLICATION_ID}.BOUND_ENGINE"
@@ -21,6 +22,7 @@ internal object EngineProtocol {
     const val STATE_RUNNING = 2
     const val STATE_STOPPING = 3
 
+    const val NETWORK = "network"
     const val ARGS = "args"
     const val HOST = "host"
     const val PORT = "port"

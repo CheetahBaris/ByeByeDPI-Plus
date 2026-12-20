@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
+import android.net.Network
 import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
@@ -260,6 +261,19 @@ internal class NativeEngine(
         }
         withTimeout(10_000) { hello.await() }
         check(!closing && !exited.isCompleted) { "Native engine stopped during startup" }
+    }
+
+    /**
+     * Привязывает процесс движка к сети (null — системная по умолчанию).
+     * Используется лабораторией AI-подбора: движок создаёт сокеты уже в
+     * выбранной сети, а не в сети по умолчанию.
+     */
+    fun setNetwork(network: Network?) {
+        val data = Bundle().apply {
+            if (network != null) putParcelable(EngineProtocol.NETWORK, network)
+        }
+        runCatching { send(EngineProtocol.SET_NETWORK, data) }
+            .onFailure { Log.w(TAG, "Could not set engine network", it) }
     }
 
     suspend fun start(configuration: Configuration) {

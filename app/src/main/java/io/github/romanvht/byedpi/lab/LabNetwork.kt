@@ -5,6 +5,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.os.Build
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import java.net.Inet4Address
@@ -18,15 +19,18 @@ import kotlin.coroutines.resume
  * Сетевая часть лаборатории.
  *
  * Телефон может быть одновременно в Wi-Fi (где живёт LM Studio) и в мобильной
- * сети, которую надо проверить. В отличие от источника (ByeByeDPI-x-tg-ai)
- * здесь НЕТ привязки трафика всего приложения: в этом форке весь тестовый
- * трафик идёт через VPN-туннель, поэтому сеть для LLM выбирается точечно —
- * через [openConnection]/[bindSocket] с [llmNetwork].
+ * сети, которую надо проверить. Part G: probe-side сеть выбирается spinнером
+ * «Сеть тестов» — [bindAppProcess] привязывает процесс приложения (и процесс
+ * движка через [io.github.romanvht.byedpi.services.NativeEngine.setNetwork])
+ * к тестовой сети, [acquire]/[release] умеют поднимать сеть запросом.
+ * LLM-сторона выбирается точечно — через [openConnection]/[bindSocket] с
+ * [llmNetwork], не трогая остальной трафик.
  *
  * Здесь:
  *  - [connectivity] — какая сеть активна сейчас;
  *  - [llmNetwork] + [openConnection] + [bindSocket] — привязка запросов к
  *    модели к нужной сети, не трогая остальной трафик;
+ *  - [bindAppProcess] + [acquire] + [release] — probe-side сеть (Part G);
  *  - [lanPrefixes] / [gateways] — подсказки для поиска LLM-сервера в LAN.
  */
 object LabNetwork {
@@ -34,6 +38,12 @@ object LabNetwork {
     /** Сеть, через которую ходить к LLM (выбирает пользователь). null = как у системы. */
     @Volatile
     var llmNetwork: Network? = null
+
+    /** Сети, поднятые запросом [acquire] — колбэки снимаем в [release]. */
+    private val holds = LinkedHashMap<Network, ConnectivityManager.NetworkCallback>()
+
+    /** Сколько ждать подъёма сети через requestNetwork. */
+    private const val REQUEST_TIMEOUT_MS = 6_000L
 
     /** Что видит система прямо сейчас (без привязки). */
     data class NetworkInfo(
@@ -149,9 +159,19 @@ object LabNetwork {
         ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
 
     /**
+     * Привязывает текущий процесс к сети (null — вернуть системную по умолчанию).
+     * Лаборатория использует это, чтобы тестовый трафик (DNS и прямые
+     * соединения) уходил в выбранную тестовую сеть, а не в Wi-Fi по умолчанию.
+     */
+    fun bindAppProcess(ctx: Context, network: Network?): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return false
+        val cm = manager(ctx) ?: return false
+        return runCatching { cm.bindProcessToNetwork(network) }.getOrDefault(false)
+    }
+
+    /**
      * Находит уже активную сеть нужного типа (без попыток её поднять).
-     * Используется LLM-стороной ([llmNetwork]); probe-side в форке идёт через
-     * обычную сеть телефона (Part G), acquire/bring-up сюда не вернулись.
+     * Используется LLM-стороной ([llmNetwork]) и как первый шаг [acquire].
      */
     fun find(ctx: Context, target: NetTarget): Network? {
         val cm = manager(ctx) ?: return null
@@ -164,6 +184,56 @@ object LabNetwork {
             NetTarget.ETHERNET -> pick(cm, all, NetworkCapabilities.TRANSPORT_ETHERNET)
             NetTarget.USB -> null
         }
+    }
+
+    /**
+     * Находит сеть нужного типа; если её нет и [bringUp] включён — пытается
+     * поднять запросом (requestNetwork) и ждёт появления до [REQUEST_TIMEOUT_MS].
+     * null — сеть не найдена и не поднялась. Поднятые сети снимаем в [release].
+     */
+    suspend fun acquire(ctx: Context, target: NetTarget, bringUp: Boolean): Network? {
+        find(ctx, target)?.let { return it }
+        if (!bringUp) return null
+        val transport = when (target) {
+            NetTarget.WIFI -> NetworkCapabilities.TRANSPORT_WIFI
+            NetTarget.CELLULAR -> NetworkCapabilities.TRANSPORT_CELLULAR
+            NetTarget.ETHERNET -> NetworkCapabilities.TRANSPORT_ETHERNET
+            else -> return null // SYSTEM/AUTO/USB: поднимать нечего
+        }
+        val cm = manager(ctx) ?: return null
+        val request = NetworkRequest.Builder()
+            .addTransportType(transport)
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .build()
+        return withTimeoutOrNull(REQUEST_TIMEOUT_MS) {
+            suspendCancellableCoroutine { cont ->
+                val callback = object : ConnectivityManager.NetworkCallback() {
+                    override fun onAvailable(network: Network) {
+                        holds[network] = this
+                        if (cont.isActive) cont.resume(network)
+                    }
+
+                    override fun onUnavailable() {
+                        if (cont.isActive) cont.resume(null)
+                    }
+                }
+                val registered = runCatching { cm.requestNetwork(request, callback) }.isSuccess
+                if (!registered) {
+                    if (cont.isActive) cont.resume(null)
+                    return@suspendCancellableCoroutine
+                }
+                cont.invokeOnCancellation { runCatching { cm.unregisterNetworkCallback(callback) } }
+                // Сеть могла уже подняться к моменту регистрации колбэка.
+                find(ctx, target)?.let { callback.onAvailable(it) }
+            }
+        }
+    }
+
+    /** Снимает регистрацию всех сетей, поднятых [acquire]. */
+    fun release(ctx: Context) {
+        val cm = manager(ctx) ?: return
+        holds.values.forEach { runCatching { cm.unregisterNetworkCallback(it) } }
+        holds.clear()
     }
 
     /**
@@ -200,7 +270,13 @@ object LabNetwork {
     private fun has(cm: ConnectivityManager, network: Network, transport: Int): Boolean {
         val caps = cm.getNetworkCapabilities(network) ?: return false
         if (!caps.hasTransport(transport)) return false
-        return !caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+        if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return false
+        // Мобильная сеть без интернета бесполезна для тестов: у LTE есть
+        // IMS-сеть без NET_CAPABILITY_INTERNET, её брать не надо.
+        if (transport == NetworkCapabilities.TRANSPORT_CELLULAR &&
+            !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        ) return false
+        return true
     }
 
     /**

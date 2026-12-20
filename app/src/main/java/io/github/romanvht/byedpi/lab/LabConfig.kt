@@ -3,9 +3,9 @@ package io.github.romanvht.byedpi.lab
 /**
  * Настройки лаборатории, приходят из SharedPreferences (LabActivity).
  *
- * Part G: поля probe-side сети (testNetwork, bringUpNetwork) удалены — пробы
- * сайтов в форке идут через сеть телефона по умолчанию. Остались llmNetwork и
- * scanMode для стороны LLM.
+ * Part G возвращена: probe-side сеть выбирается spinнером «Сеть тестов»
+ * ([testNetwork]) с опцией поднять сеть ([bringUpNetwork]); сторона LLM —
+ * [llmNetwork] и [scanMode].
  */
 data class LabConfig(
     val baseUrl: String = "http://127.0.0.1:1234/v1",
@@ -53,6 +53,10 @@ data class LabConfig(
     val concurrency: Int = 8,
     /** Через какую сеть ходить к LLM (Wi-Fi, кабель/loopback, мобильная...). */
     val llmNetwork: NetTarget = NetTarget.AUTO,
+    /** Через какую сеть гонять тесты (пробы). SYSTEM = как обычно у системы. */
+    val testNetwork: NetTarget = NetTarget.SYSTEM,
+    /** Пытаться поднять тестовую сеть запросом, если она не активна. */
+    val bringUpNetwork: Boolean = true,
     /** Как искать LM Studio. */
     val scanMode: ScanMode = ScanMode.BOTH
 )

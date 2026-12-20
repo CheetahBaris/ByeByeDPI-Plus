@@ -1,6 +1,9 @@
 package io.github.romanvht.byedpi.services
 
 import android.app.Service
+import android.net.ConnectivityManager
+import android.net.Network
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
@@ -10,6 +13,7 @@ import android.os.ParcelFileDescriptor
 import android.os.Process
 import android.os.RemoteException
 import android.util.Log
+import androidx.core.os.BundleCompat
 import io.github.romanvht.byedpi.core.ByeDpiProxy
 import io.github.romanvht.byedpi.core.DohProvider
 import io.github.romanvht.byedpi.core.LocalDohServer
@@ -142,6 +146,7 @@ internal class NativeSession(
             }
             EngineProtocol.START -> start(message.data)
             EngineProtocol.STOP -> stop()
+            EngineProtocol.SET_NETWORK -> applyNetwork(message.data)
             EngineProtocol.GET_STATS -> {
                 val replyTarget = message.replyTo ?: client
                 val requestId = message.arg1
@@ -173,6 +178,21 @@ internal class NativeSession(
                 }
             }
         }
+    }
+
+    /**
+     * Привязывает процесс движка к сети (null — системная по умолчанию).
+     * AI Lab использует это: движок создаёт сокеты уже в выбранной сети.
+     */
+    private fun applyNetwork(data: Bundle?) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
+        val cm = service.getSystemService(Service.CONNECTIVITY_SERVICE)
+            as? ConnectivityManager ?: return
+        val network = data?.let {
+            BundleCompat.getParcelable(it, EngineProtocol.NETWORK, Network::class.java)
+        }
+        val ok = runCatching { cm.bindProcessToNetwork(network) }.getOrDefault(false)
+        Log.d(TAG, "Engine network: ${network ?: "default"} (bound=$ok)")
     }
 
     private fun attachClient(replyTo: Messenger) {

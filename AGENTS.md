@@ -77,9 +77,13 @@
    MIT (атрибуция в THIRD_PARTY_NOTICES). Наши правки — GPL-3.0-совместимы.
 6. Полевые winners (Мегафон/LTE, из старого проекта): `-X -I 0.0.0.0 -s1+s -d3+s -o2 -r-5+se -a1`;
    `-d 1` на мобильных сетях запрещён.
-7. AI Lab: тестовая сеть (Part G probe-side bind) НЕ портирована — пробы ходят через обычную
-   сеть телефона; LLM-сеть (`llmNetwork`) — единственная сетевая привязка. Lab-движок на порту
-   1081, основной движок на время прогона останавливается.
+7. AI Lab: Part G (dual-network) портирована (A3, 2026-12-20) — probe-side сеть выбирается
+   spinнером «Сеть тестов» (`LabConfig.testNetwork` + `bringUpNetwork`):
+   `LabNetwork.bindAppProcess`/`acquire`/`release` + `NativeEngine.setNetwork` через
+   `EngineProtocol.SET_NETWORK = 11` (`NativeSession.applyNetwork` → `bindProcessToNetwork`
+   в процессе движка); CELLULAR не найдена — явная ошибка до старта, без тихого отката.
+   LLM-сторона — `llmNetwork` (точечная привязка `openConnection`/`bindSocket`).
+   Lab-движок на порту 1081, основной движок на время прогона останавливается.
 8. Новые тесты не авторить без команды пользователя — подробные/UI тесты на пользователе;
    Unit-тесты портируются из источника 1:1.
 

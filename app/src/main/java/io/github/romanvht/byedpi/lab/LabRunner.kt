@@ -75,6 +75,12 @@ class LabRunner(
     private val history = ArrayList<String>()
     private var llmNetwork: Network? = null
 
+    /** Тестовая сеть probe-side (Part G). null = системная по умолчанию. */
+    private var testNetwork: Network? = null
+
+    /** О неудаче привязки предупреждаем один раз за прогон. */
+    private var bindWarned = false
+
     /** Тип провала baseline: управляет очередью кандидатов (как в b4). */
     private var baselineFailure: ProbeFailureKind? = null
 
@@ -96,7 +102,16 @@ class LabRunner(
         // Останавливаем основную сессию прокси: движок лаборатории забирает
         // нативный процесс себе (waitStop безопасен, когда сессии нет).
         ServiceManager.waitStop()
-        return runInternal()
+        try {
+            return runInternal()
+        } finally {
+            // После прогона (включая ошибки и отмену) возвращаем приложение
+            // в системную сеть и снимаем поднятые requestNetwork-сети.
+            withContext(NonCancellable + Dispatchers.IO) {
+                LabNetwork.bindAppProcess(ctx, null)
+                LabNetwork.release(ctx)
+            }
+        }
     }
 
     private suspend fun runInternal(): LabResult {
@@ -179,11 +194,29 @@ class LabRunner(
                 "всего ${pending.size}"
         )
 
+        // Тестовая сеть (Part G): пробы идут через выбранную сеть, а не через
+        // системную по умолчанию. CELLULAR и не найдена — явная ошибка до
+        // старта (никакого тихого отката на Wi-Fi).
+        testNetwork = LabNetwork.acquire(ctx, cfg.testNetwork, cfg.bringUpNetwork)
+        if (cfg.testNetwork == NetTarget.CELLULAR && testNetwork == null) {
+            throw IllegalStateException(
+                "Мобильная сеть недоступна: включи мобильные данные " +
+                    "или выбери другую сеть для тестов"
+            )
+        }
+        log(
+            "Тестовая сеть: ${LabNetwork.targetLabel(cfg.testNetwork)}" +
+                (testNetwork?.let { " — ${LabNetwork.label(ctx, it)}" } ?: "")
+        )
+        if (cfg.testNetwork == NetTarget.CELLULAR && cfg.llmNetwork == NetTarget.CELLULAR) {
+            log("Внимание: тесты и LLM идут через мобильную сеть — запросы модели тоже расходуют мобильный трафик")
+        }
+
         val localLlm = LabNetwork.isLoopbackUrl(cfg.baseUrl)
         var hasLlm = cfg.baseUrl.isNotBlank()
         if (hasLlm) {
-            // LLM-сторона: точечная привязка сети (Part G). Probe-side не
-            // привязываем — тесты идут через сеть телефона как обычно.
+            // LLM-сторона: точечная привязка сети. Probe-side привязывается
+            // отдельно (bindAppProcess перед каждым прогоном стратегии).
             llmNetwork = if (cfg.llmNetwork == NetTarget.USB || localLlm) {
                 null
             } else {
@@ -653,7 +686,9 @@ class LabRunner(
     }
 
     private fun networkSummary(): String = buildString {
-        append("LLM: ").append(LabNetwork.targetLabel(cfg.llmNetwork))
+        append("Тест: ").append(LabNetwork.targetLabel(cfg.testNetwork))
+        testNetwork?.let { append(" — ").append(LabNetwork.label(ctx, it)) }
+        append("; LLM: ").append(LabNetwork.targetLabel(cfg.llmNetwork))
         llmNetwork?.let { append(" — ").append(LabNetwork.label(ctx, it)) }
     }
 
@@ -679,10 +714,19 @@ class LabRunner(
         }
 
         var engine: NativeEngine? = null
+        // Привязываем процесс приложения к тестовой сети: тогда DNS и любые
+        // прямые соединения тоже уходят в неё, а не в Wi-Fi по умолчанию.
+        if (testNetwork != null && !LabNetwork.bindAppProcess(ctx, testNetwork) && !bindWarned) {
+            bindWarned = true
+            log("Не удалось привязать приложение к тестовой сети, проверь разрешения")
+        }
         return try {
             withContext(Dispatchers.IO) {
                 val e = NativeEngine(ctx, Mode.Proxy, foreground = false)
                 engine = e
+                e.connect()
+                // Процесс движка создаёт сокеты уже в тестовой сети.
+                e.setNetwork(testNetwork)
                 e.start(configuration)
             }
             delay(150)
@@ -730,6 +774,7 @@ class LabRunner(
             withContext(NonCancellable + Dispatchers.IO) {
                 runCatching { engine?.stop() }
                 waitForPort(cfg.port, 2_500, open = false)
+                LabNetwork.bindAppProcess(ctx, null)
             }
         }
     }
@@ -1068,7 +1113,11 @@ class LabRunner(
                 "кандидатов=${cfg.maxCandidates}  стоп без прироста=${cfg.patience}  " +
                 "параллельно=${cfg.concurrency}  таймаут=${cfg.timeoutSec}с"
         )
-        log("Сеть: LLM=${LabNetwork.targetLabel(cfg.llmNetwork)} (пробы — через сеть телефона)")
+        log(
+            "Сеть: тест=${LabNetwork.targetLabel(cfg.testNetwork)}" +
+                (if (cfg.bringUpNetwork) " (поднимать: да)" else "") +
+                ", LLM=${LabNetwork.targetLabel(cfg.llmNetwork)}"
+        )
         log("Сайты (${cfg.sites.size}): ${cfg.sites.joinToString(", ")}")
         log(
             "Стратегии: база=" + (if (cfg.useBaseStrategies) "${cfg.baseStrategies.size}" else "выкл") +

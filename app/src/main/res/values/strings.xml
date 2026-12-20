@@ -475,6 +475,8 @@
 
     <string name="lab_network_title">Сеть</string>
     <string name="lab_llm_network_hint">К модели (LM Studio) ходить через</string>
+    <string name="lab_test_network_hint">Сеть тестов: через какую сеть гонять пробы. «Системная» — как телефон ходит обычно.</string>
+    <string name="lab_bring_up_network">Поднимать сеть, если она не активна</string>
     <string name="lab_show_networks_btn">Показать сети</string>
     <string name="lab_network_hint">Сайты проверяются через сеть телефона. Для модели выбери сеть, к которой доступен LM Studio: по Wi-Fi — ПК и телефон в одной сети, по кабелю — USB или адрес из поля выше. Отключи «Wi-Fi-ассистент»/автопереключение на мобильные данные, иначе система может сама перекинуть трафик.</string>
 

@@ -263,6 +263,8 @@
 
     <string name="lab_network_title">Ağ</string>
     <string name="lab_llm_network_hint">Modele (LM Studio) erişim şu ağ üzerinden</string>
+    <string name="lab_test_network_hint">Test ağı: probe\'lar hangi ağ üzerinden çalışır. \"Sistem\" — telefonun normal trafiği.</string>
+    <string name="lab_bring_up_network">Ağ etkin değilse ayağa kaldır</string>
     <string name="lab_show_networks_btn">Ağları göster</string>
     <string name="lab_network_hint">Siteler telefonun ağı üzerinden kontrol edilir. Model için LM Studio\'ya erişilebilen ağı seç: Wi-Fi\'da bilgisayar ve telefon aynı ağda; kabloda USB veya yukarıdaki adres. «Wi-Fi yardımcı»/mobil veriye otomatik geçişi kapat, yoksa sistem trafiği kendiliğinden yönlendirebilir.</string>
 

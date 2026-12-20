@@ -475,6 +475,8 @@
 
     <string name="lab_network_title">Network</string>
     <string name="lab_llm_network_hint">Route to the model (LM Studio) via</string>
+    <string name="lab_test_network_hint">Test network: which network probes run on. \"System\" — how the phone normally routes traffic.</string>
+    <string name="lab_bring_up_network">Bring up the network if it is not active</string>
     <string name="lab_show_networks_btn">Show networks</string>
     <string name="lab_network_hint">Sites are checked over the phone network. For the model, pick the network that reaches LM Studio: over Wi-Fi — PC and phone on the same network; over cable — USB or the address above. Disable «Wi-Fi assistant»/auto-switch to mobile data, otherwise the system may reroute traffic itself.</string>
 

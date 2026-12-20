@@ -144,6 +144,8 @@ class LabActivity : BaseActivity() {
     // Сеть
     private lateinit var scanModeSpinner: Spinner
     private lateinit var llmNetSpinner: Spinner
+    private lateinit var testNetSpinner: Spinner
+    private lateinit var bringUpBox: CheckBox
     private lateinit var netSummary: TextView
 
     // Сайты и стратегии
@@ -216,6 +218,12 @@ class LabActivity : BaseActivity() {
         NetTarget.CELLULAR to "Мобильная сеть",
         NetTarget.ETHERNET to "Ethernet / USB-модем",
         NetTarget.SYSTEM to "Системная"
+    )
+    private val testOptions = listOf(
+        NetTarget.SYSTEM to "Системная (как обычно)",
+        NetTarget.WIFI to "Wi-Fi",
+        NetTarget.CELLULAR to "Мобильная сеть",
+        NetTarget.ETHERNET to "Ethernet / USB-модем"
     )
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -324,6 +332,8 @@ class LabActivity : BaseActivity() {
         checkBtn = findViewById(R.id.labCheckBtn)
 
         llmNetSpinner = findViewById(R.id.labLlmNet)
+        testNetSpinner = findViewById(R.id.labTestNet)
+        bringUpBox = findViewById(R.id.labBringUp)
         netSummary = findViewById(R.id.labNetSummary)
 
         rounds = findViewById(R.id.labRounds)
@@ -366,6 +376,7 @@ class LabActivity : BaseActivity() {
 
         setupSpinner(scanModeSpinner, scanOptions)
         setupSpinner(llmNetSpinner, llmOptions)
+        setupSpinner(testNetSpinner, testOptions)
     }
 
     private fun wireActions() {
@@ -710,6 +721,8 @@ class LabActivity : BaseActivity() {
             autoApply = autoApply.isChecked,
             concurrency = number(concurrency, 8, 1, 32),
             llmNetwork = selected(llmNetSpinner, llmOptions, NetTarget.AUTO),
+            testNetwork = selected(testNetSpinner, testOptions, NetTarget.SYSTEM),
+            bringUpNetwork = bringUpBox.isChecked,
             scanMode = selected(scanModeSpinner, scanOptions, ScanMode.BOTH)
         )
 
@@ -1559,6 +1572,12 @@ class LabActivity : BaseActivity() {
             runCatching { NetTarget.valueOf(prefs.getString("llm_net", "")!!) }
                 .getOrDefault(NetTarget.AUTO)
         )
+        select(
+            testNetSpinner, testOptions,
+            runCatching { NetTarget.valueOf(prefs.getString("test_net", "")!!) }
+                .getOrDefault(NetTarget.SYSTEM)
+        )
+        bringUpBox.isChecked = prefs.getBoolean("bring_up", true)
         updateNetSummary()
 
         // Один раз чистим поле «Сайты» после перехода на выбор наборов:
@@ -1645,6 +1664,8 @@ class LabActivity : BaseActivity() {
             putBoolean("use_session", useSession.isChecked)
             putString("scan_mode", selected(scanModeSpinner, scanOptions, ScanMode.BOTH).name)
             putString("llm_net", selected(llmNetSpinner, llmOptions, NetTarget.AUTO).name)
+            putString("test_net", selected(testNetSpinner, testOptions, NetTarget.SYSTEM).name)
+            putBoolean("bring_up", bringUpBox.isChecked)
             putString("sites", sites.text.toString())
             putString("strategies", strategies.text.toString())
             putStringSet("site_presets", selectedPresets.toSet())
