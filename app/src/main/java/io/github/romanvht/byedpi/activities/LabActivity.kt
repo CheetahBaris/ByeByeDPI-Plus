@@ -956,7 +956,12 @@ class LabActivity : BaseActivity() {
             status.text = "Запуск…"
         } else {
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            updateStartEnabled()
+            // updateStartEnabled() здесь НЕ вызываем: setRunning(false) приходит из
+            // finally самого job-корутина подбора — job ещё active, и
+            // updateStartEnabled() пересчитал бы running=true и снова выключил
+            // «Старт» до пересоздания экрана (баг: после прогона следующий запуск
+            // только через закрытие/открытие вкладки). Строки выше уже включают
+            // все кнопки по параметру running.
         }
     }
 
