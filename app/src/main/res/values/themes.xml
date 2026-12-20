@@ -10,6 +10,8 @@
 
         <item name="android:statusBarColor">@color/m3_light_bg</item>
         <item name="android:windowBackground">@color/m3_light_bg</item>
+        <!-- F6: страховка до applyTheme — панель навигации в фоне приложения. -->
+        <item name="android:navigationBarColor">@color/m3_light_bg</item>
 
         <item name="colorSurface">@color/m3_light_card</item>
         <item name="colorOnSurface">@color/m3_light_text_primary</item>

@@ -2,10 +2,13 @@ package io.github.romanvht.byedpi.utility
 
 import android.app.Activity
 import android.content.SharedPreferences
+import android.content.res.Configuration
 import android.os.Build
 import androidx.annotation.StyleRes
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
+import androidx.core.view.WindowCompat
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.color.DynamicColors
@@ -136,6 +139,24 @@ object AppearanceUtils {
         if (config.amoledBlack) {
             activity.theme.applyStyle(R.style.ThemeOverlay_ByeDPI_Amoled, true)
         }
+
+        // F6: панель навигации/жесты (HyperOS и др.) — цвет из фона приложения,
+        // иконки — светлые/тёмные по light/dark. Единая точка для всех палитр
+        // и оверлеев: цвет резолвится ПОСЛЕ применения overlay (AMOLED и
+        // Dynamic Colors учитываются), а не статикой в теме.
+        val night = when (AppCompatDelegate.getDefaultNightMode()) {
+            AppCompatDelegate.MODE_NIGHT_YES -> true
+            AppCompatDelegate.MODE_NIGHT_NO -> false
+            else -> (activity.resources.configuration.uiMode and
+                Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        }
+        activity.window.navigationBarColor = MaterialColors.getColor(
+            activity, R.attr.appBg, ContextCompat.getColor(activity, R.color.m3_light_bg)
+        )
+        // Иконки области жестов: светлые на светлой панели, тёмные на тёмной
+        // (androidx-обёртка работает на всех API без deprecated-флагов).
+        WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+            .isAppearanceLightNavigationBars = !night
         return config
     }
 
