@@ -558,7 +558,12 @@ class LabRunner(
             ))
             for (site in cfg.sites) {
                 val (dns, doh, tcp) = diagnoseSite(site)
-                log("  $site: ${LabVerdicts.diagnoseBlock(dns, doh, tcp)}")
+                log(
+                    "  $site: ${LabVerdicts.diagnoseBlock(dns, doh, tcp)}" +
+                        // F3: если процесс не привязан к тестовой сети, DNS-проверка
+                        // шла через основную сеть — помечаем честно.
+                        (if (bindWarned) "  [DNS — основная сеть]" else "")
+                )
             }
         }
         log("Вердикт: ${LabVerdicts.text(verdict)}")
@@ -701,13 +706,18 @@ class LabRunner(
         val host = site.substringAfter("://").substringBefore('/').substringBefore(':')
         if (host.isBlank()) return Triple(false, false, false)
         return withContext(Dispatchers.IO) {
+            // DNS следует процессной сети (покрывается привязкой probe'ов);
+            // DoH и TCP привязываем точечно к тестовой сети (F3), чтобы
+            // вердикты измерялись в той же сети, где и результаты подбора.
             val dns = runCatching {
                 java.net.InetAddress.getByName(host)
                 true
             }.isSuccess
             val doh = runCatching {
-                val conn = java.net.URL("https://cloudflare-dns.com/dns-query?name=$host&type=A")
-                    .openConnection() as java.net.HttpURLConnection
+                val conn = LabNetwork.openConnection(
+                    testNetwork,
+                    java.net.URL("https://cloudflare-dns.com/dns-query?name=$host&type=A")
+                ) as java.net.HttpURLConnection
                 conn.connectTimeout = 4_000
                 conn.readTimeout = 4_000
                 conn.setRequestProperty("Accept", "application/dns-json")
@@ -717,6 +727,7 @@ class LabRunner(
             }.getOrDefault(false)
             val tcp = runCatching {
                 java.net.Socket().use { s ->
+                    LabNetwork.bindSocket(s, testNetwork)
                     s.connect(java.net.InetSocketAddress(host, 443), 3_000)
                     true
                 }
@@ -756,9 +767,18 @@ class LabRunner(
         var engine: NativeEngine? = null
         // Привязываем процесс приложения к тестовой сети: тогда DNS и любые
         // прямые соединения тоже уходят в неё, а не в Wi-Fi по умолчанию.
-        if (testNetwork != null && !LabNetwork.bindAppProcess(ctx, testNetwork) && !bindWarned) {
-            bindWarned = true
-            log("Не удалось привязать приложение к тестовой сети, проверь разрешения")
+        if (testNetwork != null && !LabNetwork.bindAppProcess(ctx, testNetwork)) {
+            // F3: первый отказ может быть LTE-рандаутом между find и bind —
+            // перенаходим сеть и повторяем привязку один раз.
+            LabNetwork.find(ctx, cfg.testNetwork)?.let { testNetwork = it }
+            if (!LabNetwork.bindAppProcess(ctx, testNetwork, log = { line -> log(line) }) && !bindWarned) {
+                bindWarned = true
+                log(
+                    "Не удалось привязать процесс к тестовой сети — прямые проверки " +
+                        "(вердикты) пойдут через основную сеть; движок привязан отдельно. " +
+                        "Результаты probe'ов в этом случае не полностью в тестовой сети."
+                )
+            }
         }
         return try {
             withContext(Dispatchers.IO) {

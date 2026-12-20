@@ -162,11 +162,31 @@ object LabNetwork {
      * Привязывает текущий процесс к сети (null — вернуть системную по умолчанию).
      * Лаборатория использует это, чтобы тестовый трафик (DNS и прямые
      * соединения) уходил в выбранную тестовую сеть, а не в Wi-Fi по умолчанию.
+     *
+     * F3: отказ не глотается молча — при false [log] получает диагностику
+     * сети (валидность, доступность, VALIDATED, транспорт). Разрешения для
+     * привязки не нужны — старый текст «проверь разрешения» был misleading.
      */
-    fun bindAppProcess(ctx: Context, network: Network?): Boolean {
+    fun bindAppProcess(
+        ctx: Context,
+        network: Network?,
+        log: ((String) -> Unit)? = null
+    ): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return false
         val cm = manager(ctx) ?: return false
-        return runCatching { cm.bindProcessToNetwork(network) }.getOrDefault(false)
+        val ok = runCatching { cm.bindProcessToNetwork(network) }.getOrElse {
+            log?.invoke("bindProcessToNetwork: исключение ${it.message ?: it.javaClass.simpleName}")
+            false
+        }
+        if (!ok && network != null) {
+            val caps = cm.getNetworkCapabilities(network)
+            log?.invoke(
+                "bindProcessToNetwork вернул false: сеть=${label(cm, network)}, " +
+                    "VALIDATED=${caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true}, " +
+                    "присутствует в системе=${cm.allNetworks.any { it == network }}"
+            )
+        }
+        return ok
     }
 
     /**
