@@ -102,6 +102,12 @@ class LabRunner(
     /** Нормализованные стратегии из встроенной базы: для них разрешён -d1. */
     private val d1Allowed = HashSet<String>()
 
+    /** A8: у текущей лучшей стратегии есть -d 1 — потомкам разрешено наследовать.
+     *  Победитель уже проверен поведением (часто это CMD пользователя с -d 1),
+     *  модель строит варианты вокруг него; слепой запрет -d 1 выбрасывал бы
+     *  все модельные предложения (ретенест 2026-12-20: 5/5 отклонено). */
+    private var d1InheritBest = false
+
     suspend fun run(): LabResult {
         // Встроенный тест и Synthesizer работают на том же движке: два
         // параллельных прогона подрали бы нативный процесс.
@@ -355,6 +361,8 @@ class LabRunner(
                 if (roundBest.score > bestScore + 1e-9) {
                     bestScore = roundBest.score
                     bestStrategy = roundBest.strategy
+                    // A8: наследование -d 1 следует за текущим победителем.
+                    d1InheritBest = hasD1(bestStrategy)
                 }
                 if (roundBest.score > scoreBefore + cfg.minImprovement) {
                     lastImprove = round
@@ -445,8 +453,14 @@ class LabRunner(
 
             val candidates = pickCandidates(analysisRun, tried, bestStrategy, analysis)
             if (candidates.isEmpty()) {
-                stopReason = "нет новых кандидатов"
-                log("СТОП: кандидаты закончились")
+                // A8: если модель работала, а валидных кандидатов не дала —
+                // говорим прямо, что именно отклонено, а не «кандидаты
+                // закончились» (это скрывало причину: дубликаты/-d 1/формат).
+                stopReason = if (analysis != null)
+                    "модель не предложила валидных кандидатов (все отклонены: дубликаты/параметры/формат)"
+                else
+                    "нет новых кандидатов"
+                log("СТОП: $stopReason")
                 break
             }
 
@@ -764,7 +778,10 @@ class LabRunner(
         if (!parsed.ok) {
             return StrategyResult(strategy, engineError = "невалидно: ${parsed.error}")
         }
-        if (cfg.forbidD1 && isD1(parsed.argv) && parsed.normalized !in d1Allowed) {
+        // A8: !d1InheritBest — потомки победителя с -d 1 проверяются, а не
+        // отбрасываются (иначе модельные кандидаты умирают здесь даже после
+        // add(); см. pickCandidates).
+        if (cfg.forbidD1 && !d1InheritBest && isD1(parsed.argv) && parsed.normalized !in d1Allowed) {
             return StrategyResult(strategy, engineError = "запрещён -d 1")
         }
 
@@ -1101,11 +1118,17 @@ class LabRunner(
         val out = ArrayList<String>()
         val seen = HashSet<String>()
 
+        // A8: -d 1 наследуется потомкам, если он есть у лучшей стратегии:
+        // победитель уже проверен поведением (часто это CMD пользователя с
+        // -d 1), модель строит варианты вокруг него. Без наследования все
+        // модельные предложения отклонялись по forbidD1 (ретенест 2026-12-20: 5/5).
+        val d1Inherit = hasD1(best)
+
         fun add(raw: String) {
             val p = StrategyArgs.parse(raw, cfg.sni)
             if (!p.ok || p.normalized.isBlank()) return
             if (p.normalized in tried || p.normalized in seen) return
-            if (cfg.forbidD1 && isD1(p.argv) && p.normalized !in d1Allowed) return
+            if (cfg.forbidD1 && !d1Inherit && isD1(p.argv) && p.normalized !in d1Allowed) return
             seen.add(p.normalized)
             out.add(p.normalized)
         }
@@ -1127,6 +1150,13 @@ class LabRunner(
                 else
                     "Кандидаты модели, раунд ${run.id}: " + modelNext.joinToString { it.args }
             )
+            // A8: модель работает — раунд состоит ТОЛЬКО из её кандидатов.
+            // Fallback-добор (tuning/winners/каталог/мутации) не подмешиваем:
+            // одиночные каталожные `-X -I 0.0.0.0 <флаг>` тратят время девайса
+            // вместо предложений модели (вердикт пользователя 2026-12-20).
+            // Если модель не дала ничего валидного — вызывающий остановит
+            // прогон с честной причиной (см. «модель не предложила...»).
+            return out.take(cfg.maxCandidates)
         }
 
         // Фаза 2 tuning (b4 optimize): сужаем вокруг текущего победителя
@@ -1315,6 +1345,13 @@ class LabRunner(
 
     private fun isD1(argv: List<String>): Boolean =
         argv.indices.any { i -> argv[i] == "-d" && i + 1 < argv.size && argv[i + 1] == "1" }
+
+    /** A8: содержит ли стратегия -d 1 (стратегия не парсится — false). */
+    private fun hasD1(strategy: String): Boolean {
+        if (strategy.isBlank()) return false
+        val p = StrategyArgs.parse(strategy, cfg.sni)
+        return p.ok && isD1(p.argv)
+    }
 
     private fun pct(v: Double): String = "${(v * 100).toInt()}%"
 }
