@@ -278,6 +278,8 @@
     <string name="lab_max_tokens">Жауап, токен</string>
     <string name="lab_context_tokens">Контекст</string>
     <string name="lab_llm_timeout">LLM жауабы, с</string>
+    <string name="lab_llm_banner">Қателерден кейін модель өшірілді</string>
+    <string name="lab_llm_reset">Қалпына келтіру</string>
     <string name="lab_llm_timeout_hint">Модель жауабын қанша күту. Телефондағы жергілікті модельге 300–900 с қажет болуы мүмкін.</string>
     <string name="lab_auto_apply">Үздік стратегияны автоматты қолдану</string>
     <string name="lab_reuse_baseline">Baseline-ды раундтар арасында қайта пайдалану</string>

@@ -278,6 +278,8 @@
     <string name="lab_max_tokens">Yanıt, token</string>
     <string name="lab_context_tokens">Bağlam</string>
     <string name="lab_llm_timeout">LLM yanıtı, sn</string>
+    <string name="lab_llm_banner">Model hatalardan sonra devre dışı bırakıldı</string>
+    <string name="lab_llm_reset">Sıfırla</string>
     <string name="lab_llm_timeout_hint">Modelin yanıtını ne kadar bekleyeceğin. Telefondaki yerel model için 300–900 sn gerekebilir.</string>
     <string name="lab_auto_apply">En iyi stratejiyi otomatik uygula</string>
     <string name="lab_reuse_baseline">Baseline\'ı turlar arasında yeniden kullan</string>

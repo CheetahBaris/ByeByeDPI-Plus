@@ -6,10 +6,17 @@ import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import java.io.BufferedReader
+import java.io.EOFException
+import java.io.IOException
+import java.io.InterruptedIOException
 import java.io.InputStreamReader
 import java.io.OutputStreamWriter
+import java.net.ConnectException
 import java.net.HttpURLConnection
+import java.net.SocketException
+import java.net.SocketTimeoutException
 import java.net.URL
+import java.net.UnknownHostException
 
 /**
  * Клиент OpenAI-совместимого API (LM Studio, Ollama, OpenAI, ...).
@@ -266,13 +273,25 @@ class LlmClient(
                     accept = if (params.stream) "text/event-stream" else "application/json",
                     readTimeoutMs = if (timeoutOverrideMs > 0) timeoutOverrideMs else this.readTimeoutMs
                 )
-                val content = if (params.stream && looksLikeSse(text)) {
-                    parseStream(text)
+                val content: String
+                val badChunks: Int
+                if (params.stream && looksLikeSse(text)) {
+                    val parsed = parseStream(text)
+                    content = parsed.first
+                    badChunks = parsed.second
+                    if (badChunks > 0 && content.isNotBlank()) {
+                        onLog("LLM-поток: $badChunks чанков не разобрано (обрыв) — использую пришедшее")
+                    }
                 } else {
-                    parseCompletion(text)
+                    content = parseCompletion(text)
+                    badChunks = 0
                 }
                 if (content.isNotBlank()) return content
-                lastError = "пустой ответ модели"
+                lastError = if (badChunks > 0) {
+                    "поток модели без данных: $badChunks чанков не разобрано"
+                } else {
+                    "пустой ответ модели"
+                }
             } catch (e: HttpStatusException) {
                 // Контекст переполнен — не пытаемся повторять то же тело,
                 // отдаём наверх, чтобы сессия сжалась и запрос ушёл заново.
@@ -343,16 +362,26 @@ class LlmClient(
     private fun looksLikeSse(text: String): Boolean =
         text.lineSequence().any { it.trimStart().startsWith("data:") }
 
-    /** Разбирает SSE-поток `data: {...}` и склеивает дельты ответа. */
-    private fun parseStream(text: String): String {
+    /**
+     * Разбирает SSE-поток `data: {...}` и склеивает дельты ответа.
+     * A6.2: считает чанки, которые не удалось разобрать (обрыв потока,
+     * неполный чанк) — вызывающий решает, что с этим делать.
+     * Возвращает (текст ответа, число неразобранных чанков).
+     */
+    private fun parseStream(text: String): Pair<String, Int> {
         val content = StringBuilder()
         val reasoning = StringBuilder()
+        var badChunks = 0
         for (line in text.lineSequence()) {
             val trimmed = line.trimStart()
             if (!trimmed.startsWith("data:")) continue
             val payload = trimmed.removePrefix("data:").trim()
             if (payload.isEmpty() || payload == "[DONE]") continue
-            val obj = runCatching { JsonParser.parseString(payload).asJsonObject }.getOrNull() ?: continue
+            val obj = runCatching { JsonParser.parseString(payload).asJsonObject }.getOrNull()
+            if (obj == null) {
+                badChunks++
+                continue
+            }
             val choice = obj.getAsJsonArray("choices")?.firstOrNull()?.asJsonObject ?: continue
             val delta = choice.getAsJsonObject("delta")
             content.append(
@@ -362,7 +391,7 @@ class LlmClient(
                 delta?.get("reasoning_content")?.takeIf { !it.isJsonNull }?.asString.orEmpty()
             )
         }
-        return content.toString().ifBlank { reasoning.toString() }
+        return content.toString().ifBlank { reasoning.toString() } to badChunks
     }
 
     private fun contentOf(msg: JsonObject?): String {
@@ -391,36 +420,84 @@ class LlmClient(
         readTimeoutMs: Int = this.readTimeoutMs
     ): String {
         val url = URL(baseUrl.trimEnd('/') + path)
-        val conn = LabNetwork.openConnection(network, url) as? HttpURLConnection
-            ?: throw IllegalStateException("не удалось открыть HTTP-соединение")
-        try {
-            conn.requestMethod = method
-            conn.connectTimeout = connectTimeoutMs
-            conn.readTimeout = readTimeoutMs
-            conn.setRequestProperty("Content-Type", "application/json")
-            conn.setRequestProperty("Accept", accept)
-            if (!apiKey.isNullOrBlank()) conn.setRequestProperty("Authorization", "Bearer $apiKey")
-            if (body != null) {
-                conn.doOutput = true
-                OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(body) }
+        var lastError: Exception = IllegalStateException("не удалось открыть HTTP-соединение")
+        // A6.1: транзиентные ошибки (обрыв соединения, таймаут) повторяются
+        // с backoff — одиночный сбой сети не роняет весь прогон.
+        for (attempt in 0..TRANSIENT_RETRY_DELAYS_MS.size) {
+            if (attempt > 0) {
+                val delayMs = TRANSIENT_RETRY_DELAYS_MS[attempt - 1]
+                onLog(
+                    "LLM: ${lastError.message} — повтор через $delayMs мс " +
+                        "(попытка $attempt/${TRANSIENT_RETRY_DELAYS_MS.size})"
+                )
+                Thread.sleep(delayMs)
             }
-            val code = conn.responseCode
-            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-            val text = stream?.let {
-                BufferedReader(InputStreamReader(it, Charsets.UTF_8)).use { r -> r.readText() }
-            } ?: ""
-            if (code !in 200..299) {
-                throw HttpStatusException(code, "HTTP $code: ${text.take(300)}")
+            val conn = LabNetwork.openConnection(network, url) as? HttpURLConnection
+                ?: throw IllegalStateException("не удалось открыть HTTP-соединение")
+            try {
+                conn.requestMethod = method
+                conn.connectTimeout = connectTimeoutMs
+                conn.readTimeout = readTimeoutMs
+                conn.setRequestProperty("Content-Type", "application/json")
+                conn.setRequestProperty("Accept", accept)
+                if (!apiKey.isNullOrBlank()) conn.setRequestProperty("Authorization", "Bearer $apiKey")
+                if (body != null) {
+                    conn.doOutput = true
+                    OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(body) }
+                }
+                val code = conn.responseCode
+                val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                val text = stream?.let {
+                    BufferedReader(InputStreamReader(it, Charsets.UTF_8)).use { r -> r.readText() }
+                } ?: ""
+                if (code !in 200..299) {
+                    throw HttpStatusException(code, "HTTP $code: ${text.take(300)}")
+                }
+                return text
+            } catch (e: HttpStatusException) {
+                throw e
+            } catch (e: Exception) {
+                lastError = e
+                if (!isTransient(e)) throw classify(e)
+            } finally {
+                conn.disconnect()
             }
-            return text
-        } finally {
-            conn.disconnect()
         }
+        throw classify(lastError)
+    }
+
+    /** A6.1: ошибка, которую имеет смысл повторить (сеть/таймаут, не ответ сервера). */
+    private fun isTransient(e: Exception): Boolean = when (e) {
+        is SocketTimeoutException,
+        is InterruptedIOException,
+        is SocketException,
+        is ConnectException,
+        is EOFException,
+        is UnknownHostException -> true
+        else -> false
+    }
+
+    /**
+     * A6.1: журнал лаборатории различает типы отказов — «таймаут запроса к LLM»,
+     * «отказ соединения с LLM» и HTTP-код (HttpStatusException) вместо сырых
+     * стектрейсов.
+     */
+    private fun classify(e: Exception): Exception = when (e) {
+        is SocketTimeoutException, is InterruptedIOException ->
+            IllegalStateException("таймаут запроса к LLM: ${e.message}", e)
+        is ConnectException, is UnknownHostException ->
+            IllegalStateException("отказ соединения с LLM: ${e.message}", e)
+        is IOException ->
+            IllegalStateException("отказ соединения с LLM: ${e.message}", e)
+        else -> e
     }
 
     class HttpStatusException(val code: Int, message: String) : RuntimeException(message)
 
     companion object {
+        /** A6.1: паузы перед повторами транзиентных ошибок (до 2 повторов). */
+        private val TRANSIENT_RETRY_DELAYS_MS = longArrayOf(400, 1200)
+
         private val CONTEXT_ERROR_CODES = setOf(400, 413, 422, 500, 503)
 
         private val CONTEXT_ERROR_MARKERS = listOf(

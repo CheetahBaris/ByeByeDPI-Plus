@@ -60,6 +60,18 @@ class LabRunner(
 
     private var llm: LlmClient? = null
 
+    /** A6.3: модель участвует в прогоне (стартовое значение — по baseUrl). */
+    @Volatile
+    private var hasLlm = false
+
+    /** A6.3: circuit-breaker — модель отключена в ходе прогона ошибкой запроса. */
+    @Volatile
+    private var llmDisabledByBreaker = false
+
+    /** A6.3: причина отключения (видна в баннере UI). */
+    @Volatile
+    private var llmDisabledReason = ""
+
     /**
      * Живость LLM по probe (GET /models):
      *  - null  — не проверялась (клиента нет) или ещё нет результата;
@@ -213,7 +225,7 @@ class LabRunner(
         }
 
         val localLlm = LabNetwork.isLoopbackUrl(cfg.baseUrl)
-        var hasLlm = cfg.baseUrl.isNotBlank()
+        hasLlm = cfg.baseUrl.isNotBlank()
         if (hasLlm) {
             // LLM-сторона: точечная привязка сети. Probe-side привязывается
             // отдельно (bindAppProcess перед каждым прогоном стратегии).
@@ -390,11 +402,23 @@ class LabRunner(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    // Circuit-breaker: раз модель не смогла ответить, дальше
-                    // ждать llmTimeoutSec ради каждого раунда бессмысленно.
-                    llm = null
+                    // Circuit-breaker (A6.3): модель не смогла ответить —
+                    // отключаем её до конца прогона (ждать llmTimeoutSec ради
+                    // каждого раунда бессмысленно), но причинy показываем в UI:
+                    // баннер с кнопкой «Сбросить», а не тихий фоллбэк. Клиент
+                    // НЕ удаляем: reset вернёт модель, если сервер ожил.
+                    llmDisabledByBreaker = true
+                    llmDisabledReason = e.message ?: "ошибка запроса"
                     hasLlm = false
-                    log("LLM недоступна: ${e.message} — отключаю модель до конца прогона")
+                    log("LLM недоступна: ${e.message} — отключаю модель до конца прогона (баннер «Сбросить» на экране)")
+                    progress(LabProgress(
+                        phase = "analyze",
+                        round = round,
+                        message = "LLM отключена: $llmDisabledReason",
+                        bestStrategy = bestStrategy,
+                        bestScore = bestScore,
+                        llmError = llmDisabledReason
+                    ))
                     null
                 }
             } else {
@@ -531,9 +555,9 @@ class LabRunner(
         // валидные стратегии из ответа сохраняются в model-suggestions.json.
         var modelSummary = ""
         when {
-            llm == null && cfg.baseUrl.isBlank() ->
+            cfg.baseUrl.isBlank() ->
                 log("Резюме модели: LLM не настроена — пропущено.")
-            llm == null ->
+            llmDisabledByBreaker ->
                 log("Резюме модели: модель отключена в ходе прогона (ошибка запроса) — пропущено.")
             else -> {
                 // Сервер мог запуститься после последнего probe'а — ещё одна
@@ -1100,6 +1124,38 @@ class LabRunner(
     }
 
     // ------------------------------------------------------------- логирование
+
+    /**
+     * A6.3: кнопка «Сбросить» в баннере circuit-breaker'а. Повторно проверяет
+     * живость модели, отключённой после ошибок. Успех — возвращает модель в
+     * прогон (следующие раунды снова идут с анализом); неудача — обновляет
+     * причину в баннере. Возвращает новую причину или null (модель снова жива).
+     */
+    suspend fun resetLlm(): String? {
+        if (!llmDisabledByBreaker) return null
+        val client = llm ?: return llmDisabledReason
+        val alive = withContext(Dispatchers.IO) {
+            runCatching { client.available() }.getOrDefault(false)
+        }
+        return if (alive) {
+            llmDisabledByBreaker = false
+            llmDisabledReason = ""
+            hasLlm = true
+            llmProbeOk = true
+            log("LLM: circuit-breaker сброшен — модель снова в прогоне")
+            progress(LabProgress(phase = "analyze", message = "LLM снова доступна", llmError = ""))
+            null
+        } else {
+            llmDisabledReason = "сервер по-прежнему не отвечает"
+            log("LLM: сброс не удался — сервер по-прежнему не отвечает")
+            progress(LabProgress(
+                phase = "analyze",
+                message = "LLM недоступна: $llmDisabledReason",
+                llmError = llmDisabledReason
+            ))
+            llmDisabledReason
+        }
+    }
 
     private fun logConfig() {
         log("════════ Конфигурация запуска ════════")

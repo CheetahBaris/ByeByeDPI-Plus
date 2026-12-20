@@ -119,5 +119,7 @@ data class LabProgress(
     val message: String = "",
     val score: Double = 0.0,
     val bestStrategy: String = "",
-    val bestScore: Double = 0.0
+    val bestScore: Double = 0.0,
+    /** A6.3: причина отключения модели circuit-breaker'ом (пусто = всё хорошо). */
+    val llmError: String = ""
 )

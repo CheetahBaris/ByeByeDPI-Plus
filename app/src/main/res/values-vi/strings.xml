@@ -279,6 +279,8 @@
     <string name="lab_max_tokens">Phản hồi, token</string>
     <string name="lab_context_tokens">Ngữ cảnh</string>
     <string name="lab_llm_timeout">Phản hồi LLM, giây</string>
+    <string name="lab_llm_banner">Model đã bị tắt sau các lỗi</string>
+    <string name="lab_llm_reset">Đặt lại</string>
     <string name="lab_llm_timeout_hint">Thời gian chờ phản hồi model. Model cục bộ trên điện thoại có thể cần 300–900 giây.</string>
     <string name="lab_auto_apply">Tự động áp dụng chiến lược tốt nhất</string>
     <string name="lab_reuse_baseline">Tái sử dụng baseline giữa các vòng</string>

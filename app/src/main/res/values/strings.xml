@@ -498,6 +498,8 @@
     <string name="lab_max_tokens">Ответ, токенов</string>
     <string name="lab_context_tokens">Контекст</string>
     <string name="lab_llm_timeout">Ответ LLM, с</string>
+    <string name="lab_llm_banner">Модель отключена после ошибок</string>
+    <string name="lab_llm_reset">Сбросить</string>
     <string name="lab_llm_timeout_hint">Сколько ждать ответ модели. Локальной модели на телефоне может понадобиться 300–900 с.</string>
     <string name="lab_auto_apply">Автоматически применять лучшую стратегию</string>
     <string name="lab_reuse_baseline">Переиспользовать baseline между раундами</string>

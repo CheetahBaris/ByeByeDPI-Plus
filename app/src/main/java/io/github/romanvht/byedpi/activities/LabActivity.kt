@@ -200,6 +200,14 @@ class LabActivity : BaseActivity() {
     private var runActive = false
     private var progressBase: String? = null
     private var tickerJob: Job? = null
+
+    /** A6.3: runner текущего прогона — для сброса circuit-breaker'а LLM. */
+    private var runner: LabRunner? = null
+
+    /** A6.3: баннер «модель отключена после ошибок» (A6.3). */
+    private lateinit var llmBanner: View
+    private lateinit var llmBannerText: TextView
+    private lateinit var llmBannerReset: Button
     private var lastBestStrategy = ""
     private var lastBestScore = 0.0
     private var budgetColor = 0
@@ -320,6 +328,10 @@ class LabActivity : BaseActivity() {
         status = findViewById(R.id.labStatus)
         bestView = findViewById(R.id.labBest)
         progressBar = findViewById(R.id.labProgress)
+        llmBanner = findViewById(R.id.llmBanner)
+        llmBannerText = findViewById(R.id.llmBannerText)
+        llmBannerReset = findViewById(R.id.llmBannerReset)
+        llmBannerReset.setOnClickListener { resetLlmBanner() }
         settingsScroll = findViewById(R.id.labScroll)
         pageHome = findViewById(R.id.labPageHome)
         pageResults = findViewById(R.id.labPageResults)
@@ -747,6 +759,7 @@ class LabActivity : BaseActivity() {
         setRunning(true)
         runActive = true
         progressBase = "Запуск…"
+        llmBanner.visibility = View.GONE
         tickerJob?.cancel()
         tickerJob = scope.launch {
             // Тикер времени (A4.4): «Раунд X/Y • кандидат N/M • м:сс».
@@ -758,13 +771,15 @@ class LabActivity : BaseActivity() {
         notifyLab("Запуск подбора…", null, true)
         job = scope.launch {
             try {
-                val result = LabRunner(
+                val r = LabRunner(
                     ctx = applicationContext,
                     cfg = cfg,
                     store = LabStore(applicationContext),
                     log = { appendLog(it) },
                     progress = { onProgress(it) }
-                ).run()
+                )
+                runner = r
+                val result = r.run()
                 onFinished(result)
             } catch (e: CancellationException) {
                 runActive = false
@@ -779,6 +794,7 @@ class LabActivity : BaseActivity() {
             } finally {
                 runActive = false
                 tickerJob?.cancel()
+                runner = null
                 setRunning(false)
                 refreshBest()
                 saveRunLog()
@@ -1227,6 +1243,12 @@ class LabActivity : BaseActivity() {
 
     private fun onProgress(p: LabProgress) {
         runOnUiThread {
+            // A6.3: circuit-breaker виден — баннер с причиной отключения
+            // модели. Скрывается при успешном сбросе (resetLlmBanner()).
+            if (p.llmError.isNotBlank()) {
+                llmBannerText.text = "${getString(R.string.lab_llm_banner)}: ${p.llmError}"
+                llmBanner.visibility = View.VISIBLE
+            }
             if (p.bestStrategy.isNotBlank()) {
                 lastBestStrategy = p.bestStrategy
                 lastBestScore = p.bestScore
@@ -1268,6 +1290,26 @@ class LabActivity : BaseActivity() {
             renderProgress()
             if (p.bestStrategy.isNotBlank()) {
                 bestView.text = "Лучшая: ${pct(p.bestScore)} • ${p.bestStrategy}"
+            }
+        }
+    }
+
+    /** A6.3: кнопка «Сбросить» в баннере LLM — повторная проверка живости. */
+    private fun resetLlmBanner() {
+        val r = runner
+        if (r == null) {
+            llmBanner.visibility = View.GONE
+            return
+        }
+        llmBannerReset.isEnabled = false
+        scope.launch {
+            val reason = r.resetLlm()
+            llmBannerReset.isEnabled = true
+            if (reason == null) {
+                // Модель снова жива: runner уже снял баннер через progress.
+                llmBanner.visibility = View.GONE
+            } else {
+                llmBannerText.text = "${getString(R.string.lab_llm_banner)}: $reason"
             }
         }
     }

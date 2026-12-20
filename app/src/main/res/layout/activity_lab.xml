@@ -112,6 +112,40 @@
                     android:layout_marginTop="8dp"
                     android:max="100"
                     android:progress="0" />
+
+                <!-- A6.3: circuit-breaker LLM — виден, когда модель отключена
+                     после ошибок: баннер с причиной и кнопкой «Сбросить» -->
+                <LinearLayout
+                    android:id="@+id/llmBanner"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:background="#1AE53935"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:padding="8dp"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:id="@+id/llmBannerText"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:textColor="?attr/colorError"
+                        android:textSize="12sp" />
+
+                    <Button
+                        android:id="@+id/llmBannerReset"
+                        style="?attr/borderlessButtonStyle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:minWidth="0dp"
+                        android:minHeight="0dp"
+                        android:padding="4dp"
+                        android:text="@string/lab_llm_reset"
+                        android:textColor="?attr/colorError"
+                        android:textSize="12sp" />
+                </LinearLayout>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 

@@ -498,6 +498,8 @@
     <string name="lab_max_tokens">Response, tokens</string>
     <string name="lab_context_tokens">Context</string>
     <string name="lab_llm_timeout">LLM response, s</string>
+    <string name="lab_llm_banner">Model disabled after errors</string>
+    <string name="lab_llm_reset">Reset</string>
     <string name="lab_llm_timeout_hint">How long to wait for the model. A local model on the phone may need 300–900 s.</string>
     <string name="lab_auto_apply">Apply the best strategy automatically</string>
     <string name="lab_reuse_baseline">Reuse baseline between rounds</string>
