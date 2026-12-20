@@ -66,6 +66,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -194,6 +195,11 @@ class LabActivity : BaseActivity() {
     // Состояние для уведомления и бюджет промпта
     private var startedAt = 0L
     private var lastCfg: LabConfig? = null
+
+    /** Прогресс-строка (A4.4): тикер обновляет время каждую секунду. */
+    private var runActive = false
+    private var progressBase: String? = null
+    private var tickerJob: Job? = null
     private var lastBestStrategy = ""
     private var lastBestScore = 0.0
     private var budgetColor = 0
@@ -739,6 +745,16 @@ class LabActivity : BaseActivity() {
             PermissionUtils.requestNotificationPermission(this, REQUEST_NOTIFICATIONS)
         }
         setRunning(true)
+        runActive = true
+        progressBase = "Запуск…"
+        tickerJob?.cancel()
+        tickerJob = scope.launch {
+            // Тикер времени (A4.4): «Раунд X/Y • кандидат N/M • м:сс».
+            while (runActive) {
+                delay(1000)
+                renderProgress()
+            }
+        }
         notifyLab("Запуск подбора…", null, true)
         job = scope.launch {
             try {
@@ -751,14 +767,18 @@ class LabActivity : BaseActivity() {
                 ).run()
                 onFinished(result)
             } catch (e: CancellationException) {
+                runActive = false
                 appendLog("— остановлено пользователем —")
                 status.text = "Остановлено"
                 notifyLab("Остановлено пользователем", null, false, ongoing = false)
             } catch (e: Exception) {
+                runActive = false
                 appendLog("ОШИБКА: ${e.message}")
                 status.text = "Ошибка: ${e.message?.take(70)}"
                 notifyLab("Ошибка: ${e.message?.take(80)}", null, false, ongoing = false)
             } finally {
+                runActive = false
+                tickerJob?.cancel()
                 setRunning(false)
                 refreshBest()
                 saveRunLog()
@@ -769,9 +789,28 @@ class LabActivity : BaseActivity() {
     private fun stop() {
         job?.cancel()
         job = null
+        runActive = false
+        tickerJob?.cancel()
+        stopBtn.isEnabled = false
         status.text = "Останавливаю…"
         appendLog("— запрошена остановка —")
         notifyLab("Останавливаю…", null, true)
+    }
+
+    /**
+     * Прогресс-строка (A4.4): базовый текст фазы + время прогона.
+     * Base-текст ставит [onProgress], время обновляет тикер в [start].
+     */
+    private fun renderProgress() {
+        if (!runActive) return
+        val base = progressBase ?: return
+        status.text = "$base • ${elapsedText()}"
+    }
+
+    private fun elapsedText(): String {
+        if (startedAt <= 0) return "0:00"
+        val s = ((System.currentTimeMillis() - startedAt) / 1000).coerceAtLeast(0)
+        return "%d:%02d".format(s / 60, s % 60)
     }
 
     private fun onFinished(result: LabResult) {
@@ -978,9 +1017,9 @@ class LabActivity : BaseActivity() {
         baseUrl.setText(found.url)
         setModels(found.models)
         connStatus.text = if (found.onDevice) {
-            "Найден по адресу из поля: ${found.host}"
+            "Найден по адресу из поля: ${found.host} • моделей: ${found.models.size}"
         } else {
-            "Найден: ${found.host}"
+            "Найден: ${found.host} • моделей: ${found.models.size}"
         }
         appendLog("Выбран сервер: ${found.url}")
         updateNetSummary()
@@ -1003,6 +1042,7 @@ class LabActivity : BaseActivity() {
             val network = if (localUrl) null else withContext(Dispatchers.IO) {
                 runCatching { prepareNetwork(llmTarget) }.getOrNull()
             }
+            val t0 = System.currentTimeMillis()
             val result = withContext(Dispatchers.IO) {
                 runCatching {
                     LlmClient(
@@ -1014,19 +1054,26 @@ class LabActivity : BaseActivity() {
                     ).listModels()
                 }
             }
+            val elapsed = System.currentTimeMillis() - t0
             checkBtn.isEnabled = true
 
+            // A4.2: бейдж состояния LLM — живость + задержка ответа + модель.
             result.onSuccess { models ->
                 setModels(models)
+                val model = currentModel()
                 if (models.isEmpty()) {
-                    connStatus.text = "Сервер отвечает, моделей нет"
+                    connStatus.text = "Сервер отвечает ($elapsed мс), моделей нет"
                     appendLog("LM Studio ответил, но список моделей пуст (загрузи модель).")
                 } else {
-                    connStatus.text = "OK • моделей: ${models.size}"
+                    connStatus.text = buildString {
+                        append("✓ живой сервер • ").append(elapsed).append(" мс")
+                        append(" • моделей: ").append(models.size)
+                        if (model.isNotBlank()) append(" • модель: ").append(model)
+                    }
                     appendLog("OK. Модели: ${models.joinToString(", ")}")
                 }
             }.onFailure {
-                connStatus.text = "Ошибка подключения"
+                connStatus.text = "✗ сервер не отвечает"
                 appendLog("Не удалось подключиться: ${it.message}")
             }
         }
@@ -1184,16 +1231,20 @@ class LabActivity : BaseActivity() {
                 lastBestStrategy = p.bestStrategy
                 lastBestScore = p.bestScore
             }
+            // A4.4: «Раунд X/Y • кандидат N/M • время» — базовый текст фазы
+            // ставит onProgress, время добавляет тикер (renderProgress).
+            val rounds = lastCfg?.rounds?.takeIf { it > 0 }?.let { "/$it" } ?: ""
             when (p.phase) {
                 "baseline" -> {
                     progressBar.progress = 0
-                    status.text = "Раунд ${p.round}: измеряю baseline…"
+                    progressBase = "Раунд ${p.round}$rounds • измеряю baseline…"
                     notifyLab("Раунд ${p.round}: baseline…", null, true)
                 }
                 "probe" -> {
                     val value = if (p.total > 0) p.index * 100 / p.total else 0
                     progressBar.progress = value
-                    status.text = "Раунд ${p.round} • ${p.index}/${p.total} • ${pct(p.bestScore)}"
+                    progressBase =
+                        "Раунд ${p.round}$rounds • кандидат ${p.index}/${p.total} • ${pct(p.bestScore)}"
                     notifyLab(
                         "Раунд ${p.round} • ${p.index}/${p.total} • ${pct(p.bestScore)}",
                         value,
@@ -1201,19 +1252,20 @@ class LabActivity : BaseActivity() {
                     )
                 }
                 "analyze" -> {
-                    status.text = "Раунд ${p.round}: анализ LLM…"
+                    progressBase = "Раунд ${p.round}$rounds • анализ LLM…"
                     notifyLab("Раунд ${p.round}: анализ LLM…", null, true)
                 }
                 "validate" -> {
-                    status.text = "Финальная проверка лучшей стратегии…"
+                    progressBase = "Финальная проверка лучшей стратегии…"
                     notifyLab("Финальная проверка лучшей стратегии…", null, true)
                 }
                 "done" -> {
                     progressBar.progress = 100
-                    status.text = "Готово: ${pct(p.bestScore)}"
+                    progressBase = "Готово: ${pct(p.bestScore)}"
                     notifyLab("Готово: ${pct(p.bestScore)}", 100, false)
                 }
             }
+            renderProgress()
             if (p.bestStrategy.isNotBlank()) {
                 bestView.text = "Лучшая: ${pct(p.bestScore)} • ${p.bestStrategy}"
             }

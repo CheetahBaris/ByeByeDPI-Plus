@@ -4,6 +4,7 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -20,8 +21,10 @@ import io.github.romanvht.byedpi.R
  *
  * Каждая карточка = один этап (Конфигурация, Раунд N, LLM-анализ,
  * Подтверждение, Итог). В свёрнутом виде видны только essentials:
- * статусная точка (цвет = статус), название и сводка (сколько стратегий,
- * лучший процент, ошибки). Развёрнутая карточка показывает детализацию
+ * статусная точка (цвет = статус), название и сводка — лучший результат
+ * (A4.1: «лучшая: N/M · % · стратегия»; у Baseline — свой процент) и
+ * счётчик ошибок. Строки результатов с ADVICE получают чипы счётчиков
+ * (A4.3; torst/redirect подсвечиваются при высоких значениях). Развёрнутая карточка показывает детализацию
  * строками с цветовой подсветкой (ошибки — красным, успех — зелёным,
  * предупреждения — янтарным).
  *
@@ -44,10 +47,11 @@ class LabJournal(
         val body: LinearLayout,
         var status: Status = Status.INFO,
         var expanded: Boolean,
-        var lines: Int = 0,
-        var bestPct: Double = -1.0,
         var errors: Int = 0,
-        var strategies: Int = 0
+        var bestPct: Double = -1.0,
+        var bestOk: Int = 0,
+        var bestTotal: Int = 0,
+        var bestStrategy: String = ""
     )
 
     private var current: Card? = null
@@ -203,6 +207,8 @@ class LabJournal(
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
             setTextColor(neutralColor)
             gravity = Gravity.END
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
             layoutParams = LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
             ).apply { marginEnd = dp(6) }
@@ -295,7 +301,6 @@ class LabJournal(
 
     private fun appendBody(line: String) {
         val card = current ?: openCard("Подбор", expanded = true)
-        card.lines++
         val color = when {
             ERROR_RE.containsMatchIn(line) -> {
                 card.errors++
@@ -306,15 +311,26 @@ class LabJournal(
             LLM_RE.containsMatchIn(line) -> infoColor
             else -> bodyTextColor
         }
-        // Сводка раунда: лучший процент и число стратегий из строк результатов.
+        // Сводка раунда (A4.1): лучший результат (N/M · % · стратегия),
+        // а не счётчики строк.
         RESULT_RE.find(line)?.let { m ->
             val pctv = m.groupValues[3].toDoubleOrNull()
-            card.strategies++
             if (pctv != null && pctv > card.bestPct) {
                 card.bestPct = pctv
+                card.bestOk = m.groupValues[1].toIntOrNull() ?: 0
+                card.bestTotal = m.groupValues[2].toIntOrNull() ?: 0
+                card.bestStrategy = m.groupValues[4].trim()
                 if (pctv >= 100.0) {
                     if (card.status == Status.RUNNING) card.status = Status.SUCCESS
                 }
+            }
+        }
+        // Карточка Baseline (A4.1): свой процент из строки «baseline: N/M (X%)».
+        BASELINE_RE.find(line)?.let { m ->
+            if (card.title.startsWith("Baseline")) {
+                card.bestOk = m.groupValues[1].toIntOrNull() ?: 0
+                card.bestTotal = m.groupValues[2].toIntOrNull() ?: 0
+                card.bestPct = m.groupValues[3].toDoubleOrNull() ?: -1.0
             }
         }
         if (line.startsWith("↑ Новый лучший")) {
@@ -327,17 +343,66 @@ class LabJournal(
                 else -> card.status
             }
         }
-        val tv = TextView(context).apply {
-            text = line
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-            setTextColor(color)
-            typeface = Typeface.MONOSPACE
-            setPadding(0, dp(1), 0, dp(1))
+        val adviceMatch = ADVICE_RE.find(line)
+        if (adviceMatch != null && RESULT_RE.containsMatchIn(line)) {
+            // Строка результата с ADVICE (A4.3): стратегия + счёт + чипы.
+            val row = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            val tv = bodyLine(line.substringBefore("  ADVICE:"), color)
+            row.addView(
+                tv,
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            )
+            for ((key, value) in parseAdvicePairs(adviceMatch.groupValues[1])) {
+                row.addView(adviceChip(key, value))
+            }
+            card.body.addView(row)
+        } else {
+            card.body.addView(bodyLine(line, color))
         }
-        card.body.addView(tv)
         applyStatus(card)
         updateSummary(card)
     }
+
+    private fun bodyLine(line: String, color: Int): TextView = TextView(context).apply {
+        text = line
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+        setTextColor(color)
+        typeface = Typeface.MONOSPACE
+        setPadding(0, dp(1), 0, dp(1))
+    }
+
+    /** Чип ADVICE-счётчика (A4.3): torst/redirect подсвечиваются при высоких значениях. */
+    private fun adviceChip(key: String, value: Int): TextView {
+        val hot = (key == "torst" || key == "redirect") && value >= 3
+        return TextView(context).apply {
+            text = "$key:$value"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f)
+            typeface = Typeface.MONOSPACE
+            setTextColor(if (hot) 0xFF1B1B1B.toInt() else neutralColor)
+            setPadding(dp(5), dp(1), dp(5), dp(1))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(8).toFloat()
+                if (hot) {
+                    setColor(warnColor)
+                } else {
+                    setColor(0x00000000)
+                    setStroke(dp(1), neutralColor)
+                }
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { marginStart = dp(4) }
+        }
+    }
+
+    private fun parseAdvicePairs(raw: String): List<Pair<String, Int>> =
+        ADVICE_PAIR_RE.findAll(raw)
+            .map { it.groupValues[1] to (it.groupValues[2].toIntOrNull() ?: 0) }
+            .toList()
 
     private fun applyStatus(card: Card) {
         val color = when {
@@ -355,19 +420,28 @@ class LabJournal(
     }
 
     private fun updateSummary(card: Card) {
-        card.summary.text = buildString {
-            if (card.strategies > 0) {
-                append(card.strategies).append(" стр.")
-                if (card.bestPct >= 0) append(" · до ").append(card.bestPct.toInt()).append("%")
-            } else if (card.lines > 0 && card.lines < 1000) {
-                append(card.lines).append(" строк")
-            }
-            if (card.errors > 0) append(" · ").append(card.errors).append(" ош.")
+        val parts = ArrayList<String>()
+        if (card.bestTotal > 0) {
+            val isBaseline = card.title.startsWith("Baseline")
+            buildString {
+                if (!isBaseline) append("лучшая: ")
+                append(card.bestOk).append("/").append(card.bestTotal)
+                if (card.bestPct >= 0) append(" · ").append(card.bestPct.toInt()).append("%")
+                if (!isBaseline && card.bestStrategy.isNotBlank()) {
+                    append(" · ").append(card.bestStrategy)
+                }
+            }.let { parts.add(it) }
         }
+        if (card.errors > 0) parts.add("${card.errors} ош.")
+        card.summary.text = parts.joinToString(" · ")
     }
 
     companion object {
-        private val RESULT_RE = Regex("""^\s+(\d+)/(\d+)\s+(\d+(?:\.\d+)?)%""")
+        private val RESULT_RE =
+            Regex("""^\s+(\d+)/(\d+)\s+(\d+(?:\.\d+)?)%\s+(\S.*?)\s+\d+с""")
+        private val BASELINE_RE = Regex("""^baseline:\s*(\d+)/(\d+)\s+\((\d+(?:\.\d+)?)%\)""")
+        private val ADVICE_RE = Regex("""ADVICE:\s*(.+)$""")
+        private val ADVICE_PAIR_RE = Regex("""(\w+)=(\d+)""")
         private val ERROR_RE =
             Regex("ошибк|таймаут|не удалось|провал|❌|не открылся|СТОП|вылет")
         private val WARN_RE =

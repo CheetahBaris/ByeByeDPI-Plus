@@ -636,7 +636,8 @@ class LabRunner(
                 "  ${r.ok}/${r.total}  ${pct(r.score)}  ${strategy.ifBlank { "<baseline>" }}" +
                     "  ${r.sec}с" +
                     perSiteDetail(r) +
-                    if (r.engineError != null) "  [${r.engineError}]" else ""
+                    (if (r.engineError != null) "  [${r.engineError}]" else "") +
+                    adviceSuffix(r.advice)
             )
         }
 
@@ -1157,6 +1158,21 @@ class LabRunner(
         return " | " + r.perSite.entries.joinToString("  ") { (site, stat) ->
             "$site=${stat.ok}/${stat.total}" + (stat.failure?.let { "!$it" } ?: "")
         }
+    }
+
+    /**
+     * ADVICE-суффикс строки результата (A4.3): только ненулевые счётчики
+     * (torst/tls_err/redirect/connect/ret). Журнал разбирает его и рисует
+     * ADVICE-чипы; при нулевых счётчиках строка не засоряется.
+     */
+    private fun adviceSuffix(a: AdviceStats): String {
+        val parts = ArrayList<String>()
+        if (a.torst > 0) parts.add("torst=${a.torst}")
+        if (a.tlsErr > 0) parts.add("tls_err=${a.tlsErr}")
+        if (a.redirect > 0) parts.add("redirect=${a.redirect}")
+        if (a.connect > 0) parts.add("connect=${a.connect}")
+        if (a.ret > 0) parts.add("ret=${a.ret}")
+        return if (parts.isEmpty()) "" else "  ADVICE: " + parts.joinToString(" ")
     }
 
     private fun applyBest(strategy: String) {
