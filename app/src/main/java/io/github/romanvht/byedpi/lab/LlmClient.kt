@@ -210,9 +210,37 @@ class LlmClient(
         var currentMax = maxTokens
         var current = messages
         var overflows = 0
+        var truncations = 0
         while (true) {
             try {
                 return perform(current, currentMax, timeoutOverrideMs)
+            } catch (e: OutputTruncatedException) {
+                // F1: сервер оборвал ответ — запрошенный бюджет не влезает в
+                // остаток его контекста (контекст − промпт − запас). Уменьшаем
+                // бюджет к остатку и повторяем (до 2 раз); дефолты пользователя
+                // не трогаем — поправка временная, на этот запрос.
+                val promptNow = SessionCompactor.estimate(current)
+                val headroom = if (effectiveContextTokens > 0) {
+                    effectiveContextTokens - promptNow - 128
+                } else {
+                    currentMax - 1
+                }
+                val newMax = minOf(currentMax - 1, headroom)
+                if (truncations >= 2 || newMax < 256) {
+                    throw IllegalStateException(
+                        "Ответ модели обрезан сервером (finish_reason=length): " +
+                            "промпт ~$promptNow + ответ ≤$currentMax не влезает в контекст " +
+                            "$effectiveContextTokens. Уменьши кандидатов/сайты/повторы " +
+                            "либо подними контекст модели. Ответ сервера: ${e.message}",
+                        e
+                    )
+                }
+                truncations++
+                onLog(
+                    "Ответ обрезался — повторяю с бюджетом ≤$newMax токенов " +
+                        "(промпт ~$promptNow, контекст $effectiveContextTokens)…"
+                )
+                currentMax = newMax
             } catch (e: ContextOverflowException) {
                 if (!session || overflows >= 3) {
                     throw IllegalStateException(
@@ -293,6 +321,12 @@ class LlmClient(
                     "пустой ответ модели"
                 }
             } catch (e: HttpStatusException) {
+                // F1: сервер обрезал ответ (finish_reason=length) — повторять
+                // то же тело бессмысленно, отдаём наверх: там бюджет ответа
+                // уменьшится до остатка сервера (контекст − промпт).
+                if (isOutputTruncated(e)) {
+                    throw OutputTruncatedException(e.code, e.message.orEmpty())
+                }
                 // Контекст переполнен — не пытаемся повторять то же тело,
                 // отдаём наверх, чтобы сессия сжалась и запрос ушёл заново.
                 if (isContextOverflow(e)) {
@@ -313,7 +347,21 @@ class LlmClient(
         return CONTEXT_ERROR_MARKERS.any { it in text }
     }
 
+    /** F1: маркеры обрезки ответа сервером по бюджету (finish_reason=length). */
+    private fun isOutputTruncated(e: HttpStatusException): Boolean {
+        val text = e.message.orEmpty().lowercase()
+        return TRUNCATION_MARKERS.any { it in text }
+    }
+
     private class ContextOverflowException(code: Int, message: String) :
+        RuntimeException("HTTP $code: $message")
+
+    /**
+     * F1: сервер оборвал генерацию (finish_reason=length) — запрошенный бюджет
+     * больше остатка его контекста. [sendWithCompaction] уменьшает бюджет до
+     * остатка и повторяет, а не просит пользователя «увеличить» его.
+     */
+    private class OutputTruncatedException(code: Int, message: String) :
         RuntimeException("HTTP $code: $message")
 
     private data class Attempt(val withOptional: Boolean, val withReasoning: Boolean)
@@ -503,6 +551,12 @@ class LlmClient(
         private val CONTEXT_ERROR_MARKERS = listOf(
             "context", "exceeds", "too long", "too many tokens",
             "maximum context", "sequence length", "n_ctx", "kv cache"
+        )
+
+        /** F1: серверные маркеры обрезки ответа по бюджету генерации. */
+        private val TRUNCATION_MARKERS = listOf(
+            "structured_output_failed", "finish_reason=length", "output budget",
+            "response was truncated", "truncated"
         )
 
         fun normalizeBaseUrl(raw: String): String {

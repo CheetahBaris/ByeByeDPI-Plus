@@ -886,8 +886,11 @@ class LabRunner(
             )
             if (promptTokens + cfg.maxTokens > cfg.contextTokens) {
                 log(
-                    "ВНИМАНИЕ: промпт больше контекста модели — ответ может обрезаться. " +
-                        "Уменьши сайты/повторы/кандидатов либо подними контекст модели."
+                    "ВНИМАНИЕ: промпт ~$promptTokens + ответ ≤${cfg.maxTokens} = " +
+                        "~${promptTokens + cfg.maxTokens} больше контекста ${cfg.contextTokens} — " +
+                        "если ответ обрежется (finish_reason=length), LlmClient сам уменьшит " +
+                        "бюджет ответа до остатка. Уменьши сайты/повторы/кандидатов " +
+                        "либо подними контекст модели."
                 )
             }
         }
@@ -933,19 +936,27 @@ class LabRunner(
             // обрезают его по max_tokens — один повтор с точной схемой + причиной.
             val hitLimit = parsed.failure == AnalysisFailure.TRUNCATED &&
                 PromptBuilder.estimateTokens(text) >= cfg.maxTokens * 9 / 10
+            // F1: сервер не даст больше остатка контекста (контекст − промпт),
+            // поэтому повтор урезает бюджет ответа, а не советует «увеличить».
+            val headroom = if (cfg.contextTokens > 0) {
+                cfg.contextTokens - promptTokens - 128
+            } else {
+                Int.MAX_VALUE
+            }
+            val retryBudget = cfg.maxTokens.coerceAtMost(headroom.coerceAtLeast(256))
             log(
                 "Модель ответила не по формату (${parsed.reason()})." +
                     (if (hitLimit) " Похоже, упёрлась в лимит «Ответ, токенов»=${cfg.maxTokens} — " +
-                        "увеличь его или уменьши число кандидатов." else "") +
+                        "повторяю с бюджетом ответа ≤$retryBudget токенов." else "") +
                     " Повторяю запрос с точной схемой"
             )
             val correction = PromptBuilder.analysisRetryPrompt(parsed)
             val retry = runCatching {
                 withContext(Dispatchers.IO) {
                     if (cfg.useSession) {
-                        client.followUp(correction, cfg.maxTokens)
+                        client.followUp(correction, retryBudget)
                     } else {
-                        client.chat(system, user + "\n\n" + correction, cfg.maxTokens)
+                        client.chat(system, user + "\n\n" + correction, retryBudget)
                     }
                 }
             }.getOrNull()
