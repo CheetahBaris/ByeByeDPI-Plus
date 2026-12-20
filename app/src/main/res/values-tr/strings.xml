@@ -319,6 +319,8 @@
     <string name="lab_system_prompt_use">Sistem istemini gönder</string>
     <string name="lab_use_session">Tek oturumda çalış</string>
     <string name="lab_use_session_hint">Kurallar, sistem istemi ve bilgi tabanı yalnızca ilk istekte gönderilir. Sonraki turlarda model sohbet geçmişini ve turun yeni verilerini alır. Bağlam dolduğunda eski geçmiş otomatik olarak özete sıkıştırılır.</string>
+    <string name="lab_detailed_analysis">Ayrıntılı LLM analizi</string>
+    <string name="lab_detailed_analysis_hint">AÇIK: model turun tam analizini döndürür (özet, bulgular, hipotezler). KAPALI (varsayılan): yalnızca stratejiler — daha kısa yanıt, token limitiyle kesilme riski daha düşük.</string>
     <string name="lab_system_prompt_hint">Model için temel kurallar: rol, ciadpi sözdizimi, tanı. JSON şeması yanıtın ayrıştırılabilir kalması için otomatik eklenir. İşaret kaldırılırsa bu kurallar gönderilmez.</string>
     <string name="lab_kb_title">LLM için bilgi tabanı</string>
     <string name="lab_kb_use">Bilgi tabanını sistem isteminde gönder</string>

@@ -539,6 +539,8 @@
     <string name="lab_system_prompt_use">Send system prompt</string>
     <string name="lab_use_session">Work in one session</string>
     <string name="lab_use_session_hint">Rules, system prompt and knowledge base are sent only in the first request. In later rounds the model gets the dialogue history and new round data. When the context overflows, old history is automatically compacted into a summary.</string>
+    <string name="lab_detailed_analysis">Detailed LLM analysis</string>
+    <string name="lab_detailed_analysis_hint">ON: the model returns the full round analysis (summary, findings, hypotheses). OFF (default): strategies only — shorter answer, lower truncation risk within the token limit.</string>
     <string name="lab_system_prompt_hint">Core rules for the model: role, ciadpi syntax, diagnostics. The JSON schema is added automatically so the answer stays parseable. If unchecked, these rules are not sent.</string>
     <string name="lab_kb_title">Knowledge base for LLM</string>
     <string name="lab_kb_use">Send knowledge base in the system prompt</string>

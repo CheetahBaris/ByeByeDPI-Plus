@@ -64,8 +64,15 @@ object PromptBuilder {
     /** Default system prompt shown in the lab editor (without the JSON format block). */
     fun defaultSystemPrompt(): String = CORE.trim()
 
-    /** JSON response format: always appended so the answer stays parseable. */
-    fun responseFormat(): String = OUTPUT.trim()
+    /**
+     * JSON response format: always appended so the answer stays parseable.
+     *
+     * A10-1: [detailed] = true — полная схема из 7 полей; false — компактная
+     * схема «только стратегии» (меньше выходных токенов, ниже риск обрезки).
+     */
+    fun responseFormat(detailed: Boolean = true): String = formatFor(detailed).trim()
+
+    private fun formatFor(detailed: Boolean): String = if (detailed) OUTPUT else OUTPUT_COMPACT
 
     /**
      * System message: editable prompt + optional knowledge base + JSON format.
@@ -77,7 +84,8 @@ object PromptBuilder {
         knowledgeBase: String = "",
         useKnowledge: Boolean = false,
         systemPrompt: String = "",
-        useSystemPrompt: Boolean = true
+        useSystemPrompt: Boolean = true,
+        detailed: Boolean = true
     ): String {
         val kb = knowledgeBase.trim()
         val base = if (useSystemPrompt) {
@@ -93,7 +101,7 @@ object PromptBuilder {
                 append(kb)
             }
             append("\n\n")
-            append(OUTPUT.trim())
+            append(formatFor(detailed).trim())
         }
     }
 
@@ -332,8 +340,11 @@ object PromptBuilder {
      * свои поля можно, они молча игнорируются). Не хватает поля → ответ «не по
      * формату» ([AnalysisFailure.MISSING_FIELDS] со списком полей); повторный
      * запрос ([analysisRetryPrompt]) возвращает точную схему + причину отказа.
+     *
+     * A10-1: [detailed] = false — компактный контракт: обязательное поле только
+     * next_strategies; полный JSON с ним тоже проходит.
      */
-    fun parseAnalysisStrict(text: String): AnalysisParseResult {
+    fun parseAnalysisStrict(text: String, detailed: Boolean = true): AnalysisParseResult {
         val json = extractJson(text)
             ?: return AnalysisParseResult(
                 ok = false,
@@ -346,13 +357,19 @@ object PromptBuilder {
             ?: return AnalysisParseResult(false, null, AnalysisFailure.INVALID_JSON, emptyList())
 
         val missing = ArrayList<String>()
-        for (key in REQUIRED_STRING_FIELDS) {
-            val node = root.get(key)
-            if (node == null || !node.isJsonPrimitive) missing.add(key)
-        }
-        for (key in REQUIRED_ARRAY_FIELDS) {
-            val node = root.get(key)
-            if (node == null || !node.isJsonArray) missing.add(key)
+        if (detailed) {
+            for (key in REQUIRED_STRING_FIELDS) {
+                val node = root.get(key)
+                if (node == null || !node.isJsonPrimitive) missing.add(key)
+            }
+            for (key in REQUIRED_ARRAY_FIELDS) {
+                val node = root.get(key)
+                if (node == null || !node.isJsonArray) missing.add(key)
+            }
+        } else {
+            // Компактный режим: единственное обязательное поле — next_strategies.
+            val node = root.get("next_strategies")
+            if (node == null || !node.isJsonArray) missing.add("next_strategies")
         }
         if (missing.isNotEmpty()) {
             return AnalysisParseResult(false, null, AnalysisFailure.MISSING_FIELDS, missing)
@@ -365,18 +382,22 @@ object PromptBuilder {
      * [OUTPUT] дословно + причина прошлого отказа + список недостающих полей.
      * Заменяет прежнюю общую фразу «ответь в JSON».
      */
-    fun analysisRetryPrompt(result: AnalysisParseResult): String = buildString {
+    fun analysisRetryPrompt(result: AnalysisParseResult, detailed: Boolean = true): String = buildString {
         append("ВАЖНО: предыдущий ответ не по формату: ${result.reason()}.\n")
         append("Ответь ТОЛЬКО валидным JSON-объектом по схеме ниже — ")
         append("без markdown, без пояснений, без текста до/после.\n")
-        append("Все поля обязательны: summary, data_quality, arg_findings, hypotheses, ")
-        append("next_strategies, next_experiment, apply_recommendation.\n")
+        if (detailed) {
+            append("Все поля обязательны: summary, data_quality, arg_findings, hypotheses, ")
+            append("next_strategies, next_experiment, apply_recommendation.\n")
+        } else {
+            append("Единственное обязательное поле: next_strategies.\n")
+        }
         if (result.failure == AnalysisFailure.TRUNCATED) {
             append("Не обрывай ответ на середине: если не хватает места — сокращай значения ")
             append("полей, но заполни все обязательные поля.\n")
         }
         append('\n')
-        append(OUTPUT.trim())
+        append(formatFor(detailed).trim())
     }
 
     /** Сборка [LlmAnalysis] из корня JSON (общая для мягкого и строгого парсинга). */
@@ -616,6 +637,31 @@ Response rules:
 - Do not recommend applying a strategy that was not tested in this run.
 - No markdown, ```json, comments, or extra fields.
 - If data is scarce: data_quality="insufficient", but still provide next_strategies.
+""".trimIndent()
+
+    /**
+     * A10-1: компактная схема ответа — только стратегии. Анализ модель держит
+     * при себе: ответ короче, риск обрезки по лимиту токенов ниже. Кандидаты
+     * и так берутся только из next_strategies, поэтому качество от режима не
+     * зависит — режим экономит выходные токены.
+     */
+    private val OUTPUT_COMPACT = """
+=== RESPONSE FORMAT ===
+Return exactly one JSON object:
+{
+  "next_strategies": [
+    {"args": "-X -I 0.0.0.0 -s1+s -d3+s -o2 -r-5+se -a1",
+     "why": "which single parameter we test"}
+  ]
+}
+
+Response rules:
+- Keep the analysis to yourself: the JSON contains ONLY strategies —
+  no summary, hypotheses, findings or any other fields.
+- next_strategies — 3–5 (or as many as the request asks), only valid args,
+  without -i/-p; each line unique; do not repeat tested ones.
+- "why" — one short sentence, only site numbers and figures from the request.
+- No markdown, ```json, comments, or extra fields.
 """.trimIndent()
 
     /**

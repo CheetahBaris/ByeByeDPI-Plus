@@ -905,7 +905,8 @@ class LabRunner(
             knowledgeBase = cfg.knowledgeBase,
             useKnowledge = cfg.useKnowledge,
             systemPrompt = cfg.systemPrompt,
-            useSystemPrompt = cfg.useSystemPrompt
+            useSystemPrompt = cfg.useSystemPrompt,
+            detailed = cfg.detailedAnalysis
         )
         val systemTokens = PromptBuilder.estimateTokens(system)
         val reuseSession = cfg.useSession && client.hasSessionHistory()
@@ -1000,7 +1001,7 @@ class LabRunner(
                 0
             }
             val kbTokens = if (cfg.useKnowledge) PromptBuilder.estimateTokens(cfg.knowledgeBase) else 0
-            val schemaTokens = PromptBuilder.estimateTokens(PromptBuilder.responseFormat())
+            val schemaTokens = PromptBuilder.estimateTokens(PromptBuilder.responseFormat(cfg.detailedAnalysis))
             log(
                 "──── LLM system prompt: ~$systemTokens токенов " +
                     "(правила ~$ruleTokens + база ~$kbTokens + схема ~$schemaTokens; " +
@@ -1036,7 +1037,7 @@ class LabRunner(
         // Строгий JSON-контракт (A1.2): ответ без полного набора обязательных
         // полей — «не по формату»; кандидаты берутся ТОЛЬКО из валидного
         // анализа, проза в очередь кандидатов не собирается.
-        var parsed = PromptBuilder.parseAnalysisStrict(text)
+        var parsed = PromptBuilder.parseAnalysisStrict(text, cfg.detailedAnalysis)
         if (!parsed.ok) {
             // Небольшие модели иногда отвечают прозой, ломают JSON или
             // обрезают его по max_tokens — один повтор с точной схемой + причиной.
@@ -1056,7 +1057,7 @@ class LabRunner(
                         "повторяю с бюджетом ответа ≤$retryBudget токенов." else "") +
                     " Повторяю запрос с точной схемой"
             )
-            val correction = PromptBuilder.analysisRetryPrompt(parsed)
+            val correction = PromptBuilder.analysisRetryPrompt(parsed, cfg.detailedAnalysis)
             val retry = runCatching {
                 withContext(Dispatchers.IO) {
                     if (cfg.useSession) {
@@ -1069,7 +1070,7 @@ class LabRunner(
             if (retry != null) {
                 log("──── LLM повторный ответ (${retry.length} символов) ────")
                 log(retry)
-                val second = PromptBuilder.parseAnalysisStrict(retry)
+                val second = PromptBuilder.parseAnalysisStrict(retry, cfg.detailedAnalysis)
                 if (second.ok) {
                     parsed = second
                 } else {
@@ -1326,7 +1327,10 @@ class LabRunner(
         log(
             "System всего (правила + база + схема): " +
                 "~${PromptBuilder.estimateTokens(
-                    PromptBuilder.system(cfg.knowledgeBase, cfg.useKnowledge, cfg.systemPrompt, cfg.useSystemPrompt)
+                    PromptBuilder.system(
+                        cfg.knowledgeBase, cfg.useKnowledge, cfg.systemPrompt, cfg.useSystemPrompt,
+                        cfg.detailedAnalysis
+                    )
                 )} токенов"
         )
         log(
@@ -1335,6 +1339,14 @@ class LabRunner(
                     "одна сессия — system, правила и база отправляются один раз"
                 } else {
                     "каждый запрос отдельно"
+                }
+        )
+        log(
+            "Анализ модели: " +
+                if (cfg.detailedAnalysis) {
+                    "подробный — полная схема (summary, выводы, гипотезы)"
+                } else {
+                    "краткий — только стратегии (компактная схема)"
                 }
         )
         log(

@@ -46,6 +46,9 @@ data class LabConfig(
     val useSystemPrompt: Boolean = true,
     /** Одна сессия с LLM: system/правила/база отправляются только один раз. */
     val useSession: Boolean = true,
+    /** A10-1: подробный анализ LLM. false — модель возвращает только стратегии
+     *  (компактная схема); true — полная схема из 7 полей. */
+    val detailedAnalysis: Boolean = false,
     /** Необязательные параметры REST API; по умолчанию не отправляются. */
     val llmParams: LlmParams = LlmParams.EMPTY,
     val reuseBaseline: Boolean = true,
