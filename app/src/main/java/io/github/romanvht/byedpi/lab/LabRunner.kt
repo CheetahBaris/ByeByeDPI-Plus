@@ -498,17 +498,28 @@ class LabRunner(
                     confirmedStrategy = candidate
                     confirmedSites = confirmSites
                     val blocked = cfg.sites.filter { it !in confirmSites }
+                    // F4: дребезг (1–2/3) не отклоняет кандидата — помечаем
+                    // его в отчёте, а не валяем весь прогон.
+                    val jitter = ConfirmPolicy.unstableSites(mainRes, v)
                     log(
-                        "Подтверждено: $candidate — воспроизводимо 3/3 на " +
+                        "Подтверждено: $candidate — воспроизводимо на " +
                             "${confirmSites.size}/${cfg.sites.size} сайтах"
                     )
+                    if (jitter.isNotEmpty()) {
+                        log("Нестабильные сайты (дребезг 1–2/${ConfirmPolicy.RETRIES}): ${jitter.joinToString(", ")}")
+                    }
                     if (blocked.isNotEmpty()) {
                         log(
                             "Не обходятся на этой сети (${blocked.size}) — " +
                                 "нужен другой путь или это не DPI-блок: ${blocked.joinToString(", ")}"
                         )
                     }
-                    stopReason = "подтверждено 3/3 на ${confirmSites.size} сайтах"
+                    stopReason = if (jitter.isEmpty()) {
+                        "подтверждено 3/3 на ${confirmSites.size} сайтах"
+                    } else {
+                        "подтверждено (с дребезгом): ${jitter.size}/${confirmSites.size}, " +
+                            "нестабильные сайты: ${jitter.joinToString(", ")}"
+                    }
                     runCatching {
                         store.markConfirmed(candidate, confirmSites.size, cfg.sites.size)
                     }

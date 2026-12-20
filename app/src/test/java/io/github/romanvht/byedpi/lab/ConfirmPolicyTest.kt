@@ -51,9 +51,25 @@ class ConfirmPolicyTest {
     }
 
     @Test
-    fun `flaky main-run site rejects the winner`() {
+    fun `flaky main-run site still confirmed with jitter`() {
+        // F4: b.com 2/3 — дребезг, но общая воспроизводимость 5/6 = 83% ≥ 60%
+        // → кандидат выживает (раньше строгие 3/3 валяли его как «шум»).
         val main = result("-X -s1+s", "a.com" to (1 to 1), "b.com" to (1 to 1))
         val confirm = result("-X -s1+s", "a.com" to (3 to 3), "b.com" to (2 to 3))
+        assertTrue(ConfirmPolicy.confirmed(main, confirm))
+    }
+
+    @Test
+    fun `overall confirm below min score rejects the winner`() {
+        // F4: ни один сайт не исчез, но общая воспроизводимость 5/9 = 56% < 60%.
+        val main = result(
+            "-X -s1+s",
+            "a.com" to (1 to 1), "b.com" to (1 to 1), "c.com" to (1 to 1)
+        )
+        val confirm = result(
+            "-X -s1+s",
+            "a.com" to (3 to 3), "b.com" to (1 to 3), "c.com" to (1 to 3)
+        )
         assertFalse(ConfirmPolicy.confirmed(main, confirm))
     }
 
