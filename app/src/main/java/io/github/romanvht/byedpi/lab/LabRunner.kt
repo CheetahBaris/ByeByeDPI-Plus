@@ -799,12 +799,16 @@ class LabRunner(
             // F3: первый отказ может быть LTE-рандаутом между find и bind —
             // перенаходим сеть и повторяем привязку один раз.
             LabNetwork.find(ctx, cfg.testNetwork)?.let { testNetwork = it }
-            if (!LabNetwork.bindAppProcess(ctx, testNetwork, log = { line -> log(line) }) && !bindWarned) {
+            // A9: диагностика привязки — один раз за прогон. Раньше она
+            // печаталась на каждый probe (~40 одинаковых строк на раунд).
+            val diag: ((String) -> Unit)? = if (bindWarned) null else { line -> log(line) }
+            if (!LabNetwork.bindAppProcess(ctx, testNetwork, log = diag) && !bindWarned) {
                 bindWarned = true
                 log(
                     "Не удалось привязать процесс к тестовой сети — прямые проверки " +
                         "(вердикты) пойдут через основную сеть; движок привязан отдельно. " +
-                        "Результаты probe'ов в этом случае не полностью в тестовой сети."
+                        "Результаты probe'ов в этом случае не полностью в тестовой сети. " +
+                        "Дальше об отказах привязки молчим."
                 )
             }
         }
@@ -906,10 +910,15 @@ class LabRunner(
         val systemTokens = PromptBuilder.estimateTokens(system)
         val reuseSession = cfg.useSession && client.hasSessionHistory()
 
-        // Сжимаем промпт сами: история и список проверенных съедают контекст
-        // быстрее всего, а таблицу результатов модель должна видеть целиком.
+        // Сжимаем промпт сами: сначала режем таблицу результатов (хвост по
+        // score; строки best и baseline остаются всегда), затем список
+        // проверенных и историю. Цель — 80% бюджета: оценка токенов занижает
+        // пути, флаги и цифры (A9: прогон 20261220-153005 упёрся в контекст).
+        val budget =
+            if (cfg.contextTokens > 0) cfg.contextTokens - cfg.maxTokens - 128 else Int.MAX_VALUE
         var triedLimit = 15
         var historyLimit = 3
+        var maxResultRows = 0 // 0 = все строки таблицы
         var user: String
         var promptTokens: Int
         while (true) {
@@ -922,7 +931,8 @@ class LabRunner(
                 maxCandidates = cfg.maxCandidates,
                 minImprovement = cfg.minImprovement,
                 triedLimit = triedLimit,
-                historyLimit = historyLimit
+                historyLimit = historyLimit,
+                maxResultRows = maxResultRows
             )
             // В одной сессии system/правила/база уже лежат в истории:
             // повторно их не отправляем и не считаем как новые токены.
@@ -930,45 +940,78 @@ class LabRunner(
             val systemPart = if (cfg.useSession && sessionPart > 0) 0 else systemTokens
             promptTokens = systemPart + sessionPart + PromptBuilder.estimateTokens(user)
             if (cfg.contextTokens <= 0) break
-            if (promptTokens + cfg.maxTokens <= cfg.contextTokens) break
-            if (triedLimit > 8) {
+            if (promptTokens * 5 <= budget * 4) break
+            if (maxResultRows == 0) {
+                maxResultRows = 8
+            } else if (triedLimit > 8) {
                 triedLimit = 8
             } else if (historyLimit > 1) {
                 historyLimit = 1
+            } else if (maxResultRows > 5) {
+                maxResultRows = 5
+            } else if (triedLimit > 3) {
+                triedLimit = 3
             } else {
                 break
             }
         }
         if (cfg.contextTokens > 0) {
+            val squeezed = buildString {
+                if (maxResultRows > 0) append("таблицы $maxResultRows строк")
+                if (triedLimit < 15) {
+                    if (isNotEmpty()) append(", ")
+                    append("проверенных $triedLimit")
+                }
+                if (historyLimit < 3) {
+                    if (isNotEmpty()) append(", ")
+                    append("истории $historyLimit")
+                }
+            }
             log(
                 "Контекст: промпт ~$promptTokens + ответ ≤${cfg.maxTokens} = " +
                     "~${promptTokens + cfg.maxTokens} из ${cfg.contextTokens} токенов" +
-                    if (triedLimit < 15 || historyLimit < 3)
-                        " (сжато: проверенных $triedLimit, истории $historyLimit)"
-                    else ""
+                    if (squeezed.isNotEmpty()) " (сжато: $squeezed)" else ""
             )
             if (promptTokens + cfg.maxTokens > cfg.contextTokens) {
                 log(
                     "ВНИМАНИЕ: промпт ~$promptTokens + ответ ≤${cfg.maxTokens} = " +
                         "~${promptTokens + cfg.maxTokens} больше контекста ${cfg.contextTokens} — " +
-                        "если ответ обрежется (finish_reason=length), LlmClient сам уменьшит " +
-                        "бюджет ответа до остатка. Уменьши сайты/повторы/кандидатов " +
-                        "либо подними контекст модели."
+                        "LlmClient по подсказке сервера увеличит бюджет ответа и повторит, " +
+                        "затем сожмёт сессию; если не поможет — честно назовёт причину. " +
+                        "Уменьши сайты/повторы/кандидатов либо подними контекст модели."
                 )
             }
         }
 
-        // Полные промпты в лог: по ним можно разобрать поведение модели без повтора запуска.
+        // Полные промпты в лог: по ним можно разобрать поведение модели без
+        // повтора запуска. A9: заголовки показывают реальный состав и помечают,
+        // что system может ещё сжаться внутри LlmClient.
         if (reuseSession) {
             log(
                 "──── LLM system prompt: уже в сессии " +
                     "(история ~${client.sessionTokens()} токенов), повторно не отправляется ────"
             )
         } else {
-            log("──── LLM system prompt (${systemTokens} токенов) ────")
+            val ruleTokens = if (cfg.useSystemPrompt) {
+                PromptBuilder.estimateTokens(
+                    cfg.systemPrompt.trim().ifEmpty { PromptBuilder.defaultSystemPrompt() }
+                )
+            } else {
+                0
+            }
+            val kbTokens = if (cfg.useKnowledge) PromptBuilder.estimateTokens(cfg.knowledgeBase) else 0
+            val schemaTokens = PromptBuilder.estimateTokens(PromptBuilder.responseFormat())
+            log(
+                "──── LLM system prompt: ~$systemTokens токенов " +
+                    "(правила ~$ruleTokens + база ~$kbTokens + схема ~$schemaTokens; " +
+                    "до возможного сжатия сессии) ────"
+            )
             log(system)
         }
-        log("──── LLM user prompt ($promptTokens всего) ────")
+        log(
+            "──── LLM user prompt: ~${PromptBuilder.estimateTokens(user)} токенов " +
+                "(итого промпт ~$promptTokens) ────"
+        )
         log(user)
 
         // Первый запрос после неподтверждённого probe'а: не ждём полный
@@ -1269,13 +1312,19 @@ class LabRunner(
                 ", прошлый лучший=да/нет (см. ниже)"
         )
         log(
-            "Системный промпт: " +
+            "Системный промпт (правила): " +
                 if (cfg.useSystemPrompt) {
                     val p = cfg.systemPrompt.trim()
                     if (p.isEmpty()) "по умолчанию" else "~${PromptBuilder.estimateTokens(p)} токенов"
                 } else {
                     "не отправляется"
                 }
+        )
+        log(
+            "System всего (правила + база + схема): " +
+                "~${PromptBuilder.estimateTokens(
+                    PromptBuilder.system(cfg.knowledgeBase, cfg.useKnowledge, cfg.systemPrompt, cfg.useSystemPrompt)
+                )} токенов"
         )
         log(
             "Режим LLM: " +

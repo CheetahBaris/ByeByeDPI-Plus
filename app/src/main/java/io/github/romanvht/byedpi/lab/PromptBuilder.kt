@@ -120,7 +120,10 @@ object PromptBuilder {
         maxCandidates: Int = 12,
         minImprovement: Double = 0.02,
         triedLimit: Int = 15,
-        historyLimit: Int = 3
+        historyLimit: Int = 3,
+        /** A9: максимум строк таблицы результатов (0 = все). Хвост по score
+         *  убирается первым при нехватке контекста; best и baseline остаются. */
+        maxResultRows: Int = 0
     ): String {
         val sites = run.sites
         val sb = StringBuilder()
@@ -149,7 +152,31 @@ object PromptBuilder {
             .append(" repeats succeeded (2 2 0 = site 1: 2/2, site 2: 2/2, site 3: 0/2). ")
             .append("An optional trailing `torst=N tls_err=N ...` token = engine ADVICE counters ")
             .append("(nonzero only; see the ADVICE section of the system prompt).\n")
-        run.results.sortedByDescending { it.score }.forEach { r ->
+        // A9: при нехватке контекста LabRunner режет хвост таблицы по score;
+        // строка best и baseline-строка (пустой strategy) остаются всегда.
+        val bestRow = run.results.filter { it.engineError == null && it.total > 0 }
+            .maxByOrNull { it.score }
+        val sorted = run.results.sortedByDescending { it.score }
+        val shownRows = if (maxResultRows in 1 until sorted.size) {
+            val rows = sorted.take(maxResultRows).toMutableList()
+            val mustKeep = ArrayList<StrategyResult>()
+            bestRow?.let { b -> if (rows.none { r -> r === b }) mustKeep.add(b) }
+            sorted.firstOrNull { it.strategy.isBlank() }?.let { b ->
+                if (rows.none { r -> r === b }) mustKeep.add(b)
+            }
+            for (keep in mustKeep) {
+                val victim = rows.firstOrNull { it !== bestRow && it.strategy.isNotBlank() }
+                if (victim != null) rows[rows.indexOf(victim)] = keep else rows.add(keep)
+            }
+            rows
+        } else {
+            sorted
+        }
+        if (shownRows.size < sorted.size) {
+            sb.append("(shown ${shownRows.size} of ${sorted.size} results, ")
+                .append("lowest scores omitted)\n")
+        }
+        shownRows.forEach { r ->
             sb.append(r.ok).append('/').append(r.total).append(' ')
                 .append('`').append(r.strategy.ifBlank { "<baseline>" }).append("` |")
             for (s in sites) {
@@ -184,8 +211,6 @@ object PromptBuilder {
             sb.append('\n')
         }
 
-        val bestRow = run.results.filter { it.engineError == null && it.total > 0 }
-            .maxByOrNull { it.score }
         if (bestRow != null && bestRow.strategy.isNotBlank()) {
             val base = run.baseline?.score ?: 0.0
             sb.append("\nBest strategy of the round: `").append(bestRow.strategy)
