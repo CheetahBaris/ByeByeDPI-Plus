@@ -851,6 +851,12 @@ class LabActivity : BaseActivity() {
                     "раундов ${result.rounds}; причина: ${result.stopReason}; " +
                     "время ${result.seconds} с"
             )
+            // F2: топ прогона — в поле «Свои стратегии» (prefs "strategies").
+            // Галочки базы/«Свои стратегии» не трогаем: с топ-стратегиями
+            // пользователь «ходит» сам, когда решит.
+            if (verdictEnum == Verdict.FOUND || result.bestScore > 0) {
+                recordTopStrategy(result.bestStrategy)
+            }
         }
 
         // Применять можно только подтверждённую стратегию (вердикт FOUND);
@@ -878,6 +884,26 @@ class LabActivity : BaseActivity() {
             .setNeutralButton(R.string.lab_report_btn) { _, _ -> showLogs() }
             .setNegativeButton("Закрыть", null)
             .show()
+    }
+
+    /**
+     * F2: дописать топ прогона в конец поля «Свои стратегии» (prefs "strategies").
+     * Дедупликация — по точному совпадению строк (поле + сохранённое значение).
+     * Галочки не трогаем (в отличие от удалённого автоповедения, снимавшего
+     * галку базы): пользователь сам решает, когда «ходить» с топ-стратегиями.
+     */
+    private fun recordTopStrategy(strategy: String) {
+        val top = strategy.trim()
+        if (top.isEmpty()) return
+        val existing = (strategies.text.toString().lines() + prefs.getString("strategies", "").orEmpty().lines())
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+        if (top in existing) return
+        val updated = (strategies.text.toString().trimEnd('\n') + "\n" + top).trim('\n')
+        strategies.setText(updated)
+        strategies.setSelection(updated.length)
+        prefs.edit { putString("strategies", updated) }
+        appendLog("Топ записан в поле «Свои стратегии»: $top")
     }
 
     private fun setRunning(running: Boolean) {
