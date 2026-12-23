@@ -136,6 +136,7 @@ class TgWsProxyService : Service() {
                 }
                 scope.launch {
                     opMutex.withLock {
+                        watchdog.resetAll()
                         restartLocked("manual/config restart")
                     }
                 }
@@ -375,9 +376,11 @@ class TgWsProxyService : Service() {
                         this@TgWsProxyService,
                         "watchdog: CF wedge storm detected -> rotating engine (${watchdog.wedgeRestarts}/${TgWsWatchdog.DEFAULT_MAX_WEDGE_RESTARTS})"
                     )
-                    opMutex.withLock {
-                        if (mutableState.value.isRunning && !manualStopRequested) {
-                            restartLocked("CF wedge watchdog")
+                    scope.launch {
+                        opMutex.withLock {
+                            if (mutableState.value.isRunning && !manualStopRequested) {
+                                restartLocked("CF wedge watchdog")
+                            }
                         }
                     }
                     return@launch
@@ -394,9 +397,11 @@ class TgWsProxyService : Service() {
                             this@TgWsProxyService,
                             "watchdog: local port ${current.port} unresponsive -> restarting (${watchdog.healthRestarts}/${TgWsWatchdog.DEFAULT_MAX_HEALTH_RESTARTS})"
                         )
-                        opMutex.withLock {
-                            if (mutableState.value.isRunning && !manualStopRequested) {
-                                restartLocked("port health watchdog")
+                        scope.launch {
+                            opMutex.withLock {
+                                if (mutableState.value.isRunning && !manualStopRequested) {
+                                    restartLocked("port health watchdog")
+                                }
                             }
                         }
                         return@launch
