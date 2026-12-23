@@ -3,6 +3,28 @@
 All notable changes to **ByeByeDPI+** are documented in this file.  
 Format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.1] — 2026-12-23
+
+Патч-релиз: исправлено вечное «подключение к прокси» у Telegram WS proxy после
+срабатывания watchdog (помогал только ручной перезапуск).
+
+### Fixed
+- **TG WS proxy: движок больше не остаётся мёртвым после перезапуска watchdog** —
+  оба вердикта watchdog (wedge-шторм Cloudflare и здоровье локального порта)
+  вызывали `restartLocked()` инлайн из monitor-корутины: `monitorJob?.cancel()`
+  отменял саму себя, `delay(200)` бросал `CancellationException`, и
+  `startInternal()` не выполнялся. Итог: движок остановлен, `isRunning` остался
+  `true`, порт 1443 не слушается, Telegram показывал «подключение к прокси...»
+  бесконечно. Рестарт теперь выполняется в соседней корутине (`scope.launch`) —
+  тот же проверенный паттерн, что и у перезапуска при смене сети или удалении
+  задачи. Подтверждено на устройстве: после wedge-шторма в логе появляются
+  «starting:» и «proxy ready» в пределах пары секунд, Telegram переподключается
+  сам.
+- **TG WS proxy: счётчики watchdog сбрасываются при ручном рестарте** — бюджет
+  автоперезапусков (4 wedge, 6 health) раньше сбрасывался только при свежем
+  старте сервиса, и после исчерпания watchdog молчал навсегда. Теперь
+  `ACTION_RESTART` вызывает `watchdog.resetAll()`.
+
 ## [0.4.0] — 2026-12-20
 
 Минорный релиз по итогам полевых багов **AI Lab**: два исправления, подтверждённые
