@@ -21,11 +21,12 @@ class HistoryUtils(context: Context) {
         val search = history.find { it.text == command }
 
         if (search == null) {
+            if (history.size >= maxHistorySize && unpinned.isEmpty()) {
+                return // все слоты заняты закреплёнными — не растим историю за их счёт
+            }
             history.add(0, Command(command))
-            if (history.size > maxHistorySize) {
-                if (unpinned.isNotEmpty()) {
-                    history.remove(unpinned.last())
-                }
+            if (history.size > maxHistorySize && unpinned.isNotEmpty()) {
+                history.remove(unpinned.last())
             }
         }
 
@@ -63,12 +64,9 @@ class HistoryUtils(context: Context) {
     }
 
     fun getHistory(): List<Command> {
-        val historyJson = sharedPreferences.getString(historyKey, null)
-        return if (historyJson != null) {
-            Gson().fromJson(historyJson, Array<Command>::class.java).toList()
-        } else {
-            emptyList()
-        }
+        val historyJson = sharedPreferences.getString(historyKey, null) ?: return emptyList()
+        return runCatching { Gson().fromJson(historyJson, Array<Command>::class.java).toList() }
+            .getOrDefault(emptyList())
     }
 
     fun getPinnedHistory(): List<Command> {

@@ -1,12 +1,14 @@
 package io.github.romanvht.byedpi.utility
 
 import android.content.Context
+import android.util.Log
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import io.github.romanvht.byedpi.data.DomainList
 import java.io.File
 
 object DomainListUtils {
+    private const val TAG = "DomainListUtils"
     private const val DOMAIN_LISTS_FILE = "domain_lists.json"
 
     private val gson = Gson()
@@ -95,6 +97,7 @@ object DomainListUtils {
             val lists: List<DomainList> = gson.fromJson(json, type) ?: emptyList()
             lists.toMutableList()
         } catch (e: Exception) {
+            Log.e(TAG, "Failed to read domain lists — custom lists may be lost on next sync", e)
             mutableListOf()
         }
     }
@@ -110,7 +113,13 @@ object DomainListUtils {
     fun saveLists(context: Context, lists: List<DomainList>) {
         val listsFile = File(context.filesDir, DOMAIN_LISTS_FILE)
         val json = gson.toJson(lists)
-        listsFile.writeText(json)
+        // temp+rename — обрыв записи не оставляет битый JSON
+        val tmp = File(context.filesDir, "$DOMAIN_LISTS_FILE.${System.nanoTime()}.tmp")
+        tmp.writeText(json)
+        if (!tmp.renameTo(listsFile)) {
+            tmp.delete()
+            listsFile.writeText(json)
+        }
     }
 
     fun addList(context: Context, name: String, domains: List<String>): Boolean {
