@@ -5,10 +5,8 @@
 -->
 <data-extraction-rules>
     <cloud-backup>
-        <!-- TODO: Use <include> and <exclude> to control what is backed up.
-        <include .../>
-        <exclude .../>
-        -->
+        <!-- AI Lab prefs contain the plaintext LLM API key — never back it up. -->
+        <exclude domain="sharedpref" path="lab.xml"/>
     </cloud-backup>
     <!--
     <device-transfer>
