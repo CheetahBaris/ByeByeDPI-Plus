@@ -466,6 +466,9 @@ class LocalDohServer(
         private const val IDLE_CONNECTION_TTL_NANOS = 50_000_000_000L
         private const val STALE_CACHE_GRACE_NANOS = 300_000_000_000L
         private const val BOOTSTRAP_CACHE_TTL_NANOS = 600_000_000_000L
+
+        /** Aудит 5.1: провал bootstrap не кэшировался — каждый вызов снова платил ~24 с под lock. */
+        private const val BOOTSTRAP_NEGATIVE_CACHE_TTL_NANOS = 45_000_000_000L
         private const val MAX_HTTP_HEADER_LINE_LEN = 8_192
         private const val MAX_HTTP_HEADERS = 128
         private const val MAX_DNS_RESPONSE_BYTES = 65_535
@@ -696,6 +699,9 @@ class LocalDohServer(
     private var resolvedBootstrapTargets: List<String>? = null
     @Volatile
     private var resolvedBootstrapExpiresAtNanos: Long = 0L
+    /** Aудит 5.1: до каких пор не повторять bootstrap — короткий негативный TTL. */
+    @Volatile
+    private var resolvedBootstrapNegExpiresAtNanos: Long = 0L
     @Volatile
     private var resolvedCustomAiTargets: List<String>? = null
     @Volatile
@@ -1048,7 +1054,9 @@ class LocalDohServer(
         }
         if (!leader) {
             return try {
-                val waitMs = (connectTimeoutMs + readTimeoutMs).toLong().coerceAtLeast(1_000L)
+                // Aудит 5.2: лидер в худшем AI-маршруте идёт десятки секунд — 6-секундный
+                // таймаут закрывал подписчиков раньше, чем лидёр отдавал результат.
+                val waitMs = (connectTimeoutMs + readTimeoutMs).toLong().coerceAtLeast(45_000L)
                 if (req.latch.await(waitMs, TimeUnit.MILLISECONDS)) req.response else null
             } catch (_: InterruptedException) {
                 Thread.currentThread().interrupt()
@@ -1645,10 +1653,18 @@ class LocalDohServer(
         if (cached != null && cached.isNotEmpty() && now < resolvedBootstrapExpiresAtNanos) {
             return cached
         }
+        // Aудит 5.1: негативный кеш — после провала всей матрицы не платим ~24 с под lock
+        // на каждый следующий вызов (иные воркеры стояли бы в очереди за bootstrapLock).
+        if (now < resolvedBootstrapNegExpiresAtNanos) {
+            return endpoint.targets
+        }
         synchronized(bootstrapLock) {
             val rechecked = resolvedBootstrapTargets
             if (rechecked != null && rechecked.isNotEmpty() && System.nanoTime() < resolvedBootstrapExpiresAtNanos) {
                 return rechecked
+            }
+            if (System.nanoTime() < resolvedBootstrapNegExpiresAtNanos) {
+                return endpoint.targets
             }
             val query = DnsPacketUtils.buildSimpleAQuery(endpoint.sniHost) ?: return endpoint.targets
             val bootstrapProviders = listOf(DohProvider.CLOUDFLARE, DohProvider.GOOGLE)
@@ -1674,6 +1690,8 @@ class LocalDohServer(
                     }
                 }
             }
+            // Aудит 5.1: вся матрица bootstrap-провайдеров исчерпана — глушим повторы на 45 с.
+            resolvedBootstrapNegExpiresAtNanos = System.nanoTime() + BOOTSTRAP_NEGATIVE_CACHE_TTL_NANOS
             return endpoint.targets
         }
     }
