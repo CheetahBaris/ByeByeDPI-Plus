@@ -229,7 +229,9 @@ object LabNetwork {
             suspendCancellableCoroutine { cont ->
                 val callback = object : ConnectivityManager.NetworkCallback() {
                     override fun onAvailable(network: Network) {
-                        holds[network] = this
+                        // Aудит 4.1: holds пишутся из потока connectivity-колбэков и из потока
+                        // корутины (:247), читаются/чилятся в release() — нужна синхронизация.
+                        synchronized(holds) { holds[network] = this }
                         if (cont.isActive) cont.resume(network)
                     }
 
@@ -252,8 +254,9 @@ object LabNetwork {
     /** Снимает регистрацию всех сетей, поднятых [acquire]. */
     fun release(ctx: Context) {
         val cm = manager(ctx) ?: return
-        holds.values.forEach { runCatching { cm.unregisterNetworkCallback(it) } }
-        holds.clear()
+        // Снимок под блокировкой; unregisterNetworkCallback — binder-вызов, вне блокировки.
+        val snapshot = synchronized(holds) { holds.values.toList().also { holds.clear() } }
+        snapshot.forEach { runCatching { cm.unregisterNetworkCallback(it) } }
     }
 
     /**
