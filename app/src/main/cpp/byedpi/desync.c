@@ -575,11 +575,13 @@ static long gen_offset(long pos, int flag,
             else if (flag & OFFSET_MID)
                 pos += (info->host_len / 2);
             else if (flag & OFFSET_RAND)
-                pos += (rand() % info->host_len);
+                // Aудит 6.1: host_len может быть 0 — на x86 rand() % 0 = SIGFPE (смерть процесса).
+                pos += (info->host_len > 0) ? (rand() % info->host_len) : 0;
         }
     }
     else if (flag & OFFSET_RAND) {
-        pos += lp + (rand() % (n - lp));
+        // Aудит 6.1: n == lp → деление на ноль (x86: SIGFPE, ARM64: тихо 0).
+        pos += lp + ((n - lp) > 0 ? (rand() % (n - lp)) : 0);
     }
     else if (flag & OFFSET_MID) {
         pos += (n / 2);

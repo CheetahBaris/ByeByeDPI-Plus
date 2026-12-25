@@ -52,6 +52,8 @@ class StatsActivity : BaseActivity() {
     private var lastStats: EngineStats? = null
     private var lastDohStatus: String = ""
     private var lastNetworkLabel: String = ""
+    private var lastAdvice: AdviceStats? = null
+    private var lastGroups: List<GroupStats>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -180,8 +182,16 @@ class StatsActivity : BaseActivity() {
         val groupsTitle = getString(R.string.stats_groups_header)
         binding.tvGroupsHeader.text = "$groupsTitle (${effective.groups.size})"
 
-        renderAdvice(effective.advice)
-        renderGroups(effective.groups)
+        // Пропускаем перестроение view при 1 Гц, если данные не изменились
+        // (removeAllViews + addView каждого виджета на каждый кадр).
+        if (effective.advice != lastAdvice) {
+            lastAdvice = effective.advice
+            renderAdvice(effective.advice)
+        }
+        if (effective.groups != lastGroups) {
+            lastGroups = effective.groups
+            renderGroups(effective.groups)
+        }
     }
 
     /**

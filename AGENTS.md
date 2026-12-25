@@ -3,7 +3,8 @@
 **Репозиторий:** `https://github.com/CheetahBaris/ByeByeDPI-Plus` (форк
 `FershAni/ByeByeDPI-Plus`), локально `C:\Users\CheetahBaris\IdeaProjects\ByeByeDPI-Plus`,
 ветка `main` (AI Lab порт + движок 17.6-max; main запушен на origin,
-релиз v0.2.0: тег `v0.2.0` запушен, CI собирает подписанные APK).
+релиз v0.4.1: тег `v0.4.1` запушен, CI собирает подписанные APK; ремонт по
+аудиту репозитория — фазы 1–6 готовы в `fix/*`-ветках, см. «Первые шаги»).
 
 > **ПОВОРОТ ПРОЕКТА (решение пользователя, 2026-12-18, сессия 6):**
 > прежнее направление (движок-форк `byedpi-chtb` + отдельный app-репозиторий
@@ -98,9 +99,15 @@
 
 ## Первые шаги в новой сессии
 
-1. `git status`, `git log --oneline -5` — main, AI Lab порт + 17.6-max закоммичены локально.
-2. Smoke AI Lab на устройстве (чеклист в плане `ai-lab-3-byebyedpi-plus-2026-12-19-approved.md`):
-   меню → Lab, кнопка TestActivity → Lab, base URL (`adb reverse tcp:1234 tcp:1234` для
-   LM Studio), короткий прогон, logcat без крашей, версия 17.6-max в логе.
-3. Финальный whole-branch review: reviewer-субагент по diff `8e058db..HEAD` + spec + план.
-4. Push на GitHub — только по явной команде пользователя.
+1. `git status`, `git log --oneline -5` — main = `ccef491` (v0.4.1), чистое дерево.
+2. Ремонт по аудиту (план `docs/superpowers/plans/2026-12-24-repo-audit-remediation.md`,
+   одобрен 2026-12-24; состояние сессии — `docs/superpowers/AUDIT_SESSION_STATE_2026-12-24.md`):
+   - Фазы 1–6 ГОТОВЫ в ветках `fix/backup-exclude-lab-api-key`, `fix/audit-phase-2-data-lifecycle`,
+     `fix/audit-phase-3-ux`, `fix/audit-phase-4-ai-lab`, `fix/audit-phase-5-doh`,
+     `fix/audit-phase-6-engine` (каждая: 166/166 unit-тестов + assembleDebug зелёные).
+   - Осталось: device-смоук (подключить Xiaomi 13 b02d55cd, `adb install -r` debug-APK),
+     мердж фаз в main по подтверждению пользователя, push — только по явной команде.
+   - Порядок мерджа: P2 раньше P4 (обе трогают LabStore.kt, но разные регионы — конфликтов
+     не ждут). Фаза 7.2 (MANAGE_EXTERNAL_STORAGE → SAF) — ждёт решения пользователя.
+3. Плагин памяти opencode-mem сломан (pruned embeddings) — носитель состояния сессии
+   аудита: `docs/superpowers/AUDIT_SESSION_STATE_2026-12-24.md`.

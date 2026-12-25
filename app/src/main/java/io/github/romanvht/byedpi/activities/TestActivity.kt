@@ -446,7 +446,16 @@ class TestActivity : BaseActivity() {
             }
 
             val mode = prefs.mode()
-            if (mode == Mode.VPN && VpnService.prepare(this@TestActivity) != null) return@launch
+            if (mode == Mode.VPN && VpnService.prepare(this@TestActivity) != null) {
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(
+                        this@TestActivity,
+                        R.string.cmd_history_vpn_required,
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+                return@launch
+            }
 
             val toastText = withContext(Dispatchers.Main) {
                 if (!isTesting && appStatus.first == AppStatus.Running) {

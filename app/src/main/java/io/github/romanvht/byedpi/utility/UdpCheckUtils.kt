@@ -408,7 +408,6 @@ class UdpCheckUtils(
         isValidResponse: (ByteArray, Int) -> Boolean,
     ): Boolean = withContext(Dispatchers.IO) {
         val effectiveTimeout = timeoutMs.coerceAtLeast(300)
-        val deadlineNs = System.nanoTime() + effectiveTimeout.toLong() * 1_000_000L
 
         val targetAddr = try {
             resolveTargetAddress(targetHost)
@@ -498,7 +497,11 @@ class UdpCheckUtils(
             val wrapped = wrapSocks5Udp(targetAddr.address, targetPort, payload)
             udp.send(DatagramPacket(wrapped, wrapped.size, effectiveRelayAddr, relayPort))
 
-            // 5. Wait for valid response until deadline
+            // 5. Wait for valid response until deadline.
+            // Дедлайн ставим ПОСЛЕ DNS + TCP + SOCKS5-handshake (у каждой фазы свой таймаут):
+            // иначе на медленном LTE resolve и handshake съедают весь бюджет, цикл приёма
+            // не получает времени — и выходит ложный вердикт «QUIC заблокирован».
+            val deadlineNs = System.nanoTime() + effectiveTimeout.toLong() * 1_000_000L
             val recvBuf = ByteArray(4096)
             var matched = false
             while (true) {

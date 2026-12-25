@@ -556,6 +556,12 @@ class LlmClient(
                     BufferedReader(InputStreamReader(it, Charsets.UTF_8)).use { r -> r.readText() }
                 } ?: ""
                 if (code !in 200..299) {
+                    // Aудит 4.2: 429/5xx — сервер перегружен или модель ещё грузится (LM Studio):
+                    // повтор с бэкоффом, а не мгновенный бросок, который отключит модель в breaker.
+                    if (code == 429 || code in 500..599) {
+                        lastError = HttpStatusException(code, "HTTP $code: ${text.take(300)}")
+                        continue
+                    }
                     throw HttpStatusException(code, "HTTP $code: ${text.take(300)}")
                 }
                 return text

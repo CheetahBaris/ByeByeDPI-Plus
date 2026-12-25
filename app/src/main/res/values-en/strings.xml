@@ -116,6 +116,7 @@
     <string name="cmd_history_unpin">Unpin</string>
     <string name="cmd_history_pinned">Pinned</string>
     <string name="cmd_history_applied">Applied</string>
+    <string name="cmd_history_vpn_required">Command saved. VPN permission is required to apply it</string>
     <string name="cmd_history_delete">Delete</string>
     <string name="telegram_link">Telegram group</string>
     <string name="title_test">Proxy test</string>

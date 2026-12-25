@@ -41,6 +41,7 @@ class LabStore(private val ctx: Context) {
     fun saveRun(run: LabRun): File {
         val f = File(dir, "run-${run.id}.json")
         f.writeText(gson.toJson(run), Charsets.UTF_8)
+        pruneOld("run-", ".json")
         return f
     }
 
@@ -233,6 +234,7 @@ class LabStore(private val ctx: Context) {
 
         val f = File(dir, "report-${run.id}.md")
         f.writeText(sb.toString(), Charsets.UTF_8)
+        pruneOld("report-", ".md")
         return f
     }
 
@@ -248,7 +250,18 @@ class LabStore(private val ctx: Context) {
     fun saveLog(text: String, id: String = timestamp()): File {
         val f = File(dir, "log-$id.txt")
         f.writeText(text, Charsets.UTF_8)
+        pruneOld("log-", ".txt")
         return f
+    }
+
+    /** Aудит 4.3: файлы прогонов копились вечно — держим последние [keep] каждого типа. */
+    private fun pruneOld(prefix: String, suffix: String, keep: Int = 20) {
+        val files = dir.listFiles { f -> f.name.startsWith(prefix) && f.name.endsWith(suffix) }
+            ?: return
+        if (files.size <= keep) return
+        files.sortedByDescending { it.lastModified() }
+            .drop(keep)
+            .forEach { runCatching { it.delete() } }
     }
 
     fun latestLog(): File? =

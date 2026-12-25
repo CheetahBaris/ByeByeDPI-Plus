@@ -12,7 +12,7 @@
 
 <br/>
 
-[![Release](https://img.shields.io/badge/release-v0.1.0-0F7E68?style=flat-square)](https://github.com/FershAni/ByeByeDPI-Plus/releases)
+[![Release](https://img.shields.io/badge/release-v0.4.1-0F7E68?style=flat-square)](https://github.com/FershAni/ByeByeDPI-Plus/releases)
 [![License: GPL v3](https://img.shields.io/badge/license-GPL--3.0-0C4C6A?style=flat-square)](LICENSE)
 [![Android](https://img.shields.io/badge/Android-5.0%2B%20(API%2021)-3DDC84?style=flat-square&logo=android&logoColor=white)](https://github.com/FershAni/ByeByeDPI-Plus/releases)
 [![Telegram Channel](https://img.shields.io/badge/Channel-%40byebyedpi__plus__news-26A5E4?style=flat-square&logo=telegram&logoColor=white)](https://t.me/byebyedpi_plus_news)
@@ -64,12 +64,12 @@ Download an APK from [Releases](https://github.com/FershAni/ByeByeDPI-Plus/relea
 
 | File | Target Devices |
 | --- | --- |
-| `ByeByeDPI-Plus-0.1.0-arm64-v8a.apk` | Most modern Android phones (**recommended**) |
-| `ByeByeDPI-Plus-0.1.0-armeabi-v7a.apk` | Older 32-bit ARM devices |
-| `ByeByeDPI-Plus-0.1.0-universal.apk` | Universal package for all ABIs (`arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`) |
+| `ByeByeDPI-Plus-0.4.1-arm64-v8a.apk` | Most modern Android phones (**recommended**) |
+| `ByeByeDPI-Plus-0.4.1-armeabi-v7a.apk` | Older 32-bit ARM devices |
+| `ByeByeDPI-Plus-0.4.1-universal.apk` | Universal package for all ABIs (`arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`) |
 
 - Minimum Android version: **5.0 (API 21)**.
-- Application ID: `io.github.fershani.byebyedpi.plus` (installs side-by-side with upstream ByeDPI / ByeByeDPI).
+- Application ID: `io.github.cheetahbaris.byedpiplus` (installs side-by-side with upstream ByeDPI / ByeByeDPI).
 - Official builds can be verified using `SHA256SUMS.txt` attached to each release and the release signing certificate fingerprint (see [SECURITY.md](SECURITY.md)):
   ```text
   SHA-256: b65847862be6077eb9c83544704448bf971fd67f75d340fb8ca7d53b33b43ed1
