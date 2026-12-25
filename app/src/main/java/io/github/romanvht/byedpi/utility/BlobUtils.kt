@@ -79,6 +79,7 @@ object BlobUtils {
                 return
             }
 
+            var allExtracted = true
             for (fileName in assetFiles) {
                 try {
                     context.assets.open("$BLOBS_ASSET_DIR/$fileName").use { input ->
@@ -88,13 +89,17 @@ object BlobUtils {
                     }
                 } catch (e: Exception) {
                     Log.e(TAG, "Failed to extract blob $fileName", e)
+                    allExtracted = false
                 }
             }
 
-            try {
-                marker.writeText(expectedVersion)
-            } catch (e: Exception) {
-                Log.w(TAG, "Failed to write blob version marker", e)
+            // при частичном сбое маркер не пишем — иначе обрезанные блобы никогда не переустанавливаются
+            if (allExtracted) {
+                try {
+                    marker.writeText(expectedVersion)
+                } catch (e: Exception) {
+                    Log.w(TAG, "Failed to write blob version marker", e)
+                }
             }
         }
     }

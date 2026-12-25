@@ -70,7 +70,7 @@ class LabStore(private val ctx: Context) {
         val top = existing.values
             .sortedWith(compareByDescending<BestStrategy> { it.score }.thenByDescending { it.ok })
             .take(60)
-        runCatching { bestFile.writeText(gson.toJson(top), Charsets.UTF_8) }
+        runCatching { writeJson(bestFile, gson.toJson(top)) }
     }
 
     fun bestStrategies(): List<BestStrategy> {
@@ -121,7 +121,7 @@ class LabStore(private val ctx: Context) {
                 created = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
             )
         )
-        runCatching { confirmedFile.writeText(gson.toJson(list), Charsets.UTF_8) }
+        runCatching { writeJson(confirmedFile, gson.toJson(list)) }
     }
 
     fun isConfirmed(strategy: String): Boolean {
@@ -145,7 +145,7 @@ class LabStore(private val ctx: Context) {
 
     fun saveWinners(cache: WinnersCache) {
         val f = File(dir, "winners.json")
-        runCatching { f.writeText(gson.toJson(cache.entriesView()), Charsets.UTF_8) }
+        runCatching { writeJson(f, gson.toJson(cache.entriesView())) }
     }
 
     fun saveResult(result: LabResult) {
@@ -264,8 +264,18 @@ class LabStore(private val ctx: Context) {
 
     private fun pct(v: Double): String = "${(v * 100).toInt()}%"
 
+    // temp+rename: обрыв записи (kill, disk full) не оставляет битый JSON
+    private fun writeJson(file: File, json: String) {
+        val tmp = File(file.parentFile, "${file.name}.${System.nanoTime()}.tmp")
+        tmp.writeText(json, Charsets.UTF_8)
+        if (!tmp.renameTo(file)) {
+            tmp.delete()
+            file.writeText(json, Charsets.UTF_8)
+        }
+    }
+
     companion object {
         fun timestamp(): String =
-            SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+            SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.US).format(Date())
     }
 }

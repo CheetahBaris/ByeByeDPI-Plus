@@ -59,7 +59,7 @@ class TestService : Service() {
             try {
                 ContextCompat.startForegroundService(context, Intent(context, TestService::class.java).setAction(START_ACTION))
             } catch (e: Exception) {
-                mutableState.value = previous.copy(failed = true)
+                mutableState.value = state.value.copy(isRunning = false, isStopping = false, failed = true)
                 Log.e(TAG, "Failed to start proxy tests", e)
             }
         }
@@ -320,18 +320,30 @@ class TestService : Service() {
     private suspend fun stopEngine() = withContext(NonCancellable) {
         engineMutex.withLock {
             val current = engine ?: return@withLock
-            var stopFailed = false
-            while (true) {
+            var stopped = false
+            for (attempt in 1..3) {
                 try {
                     current.stop()
-                    engine = null
+                    stopped = true
                     break
                 } catch (e: Exception) {
-                    if (!stopFailed) Log.e(TAG, "Failed to stop proxy test engine", e)
-                    stopFailed = true
-                    delay(500)
+                    Log.w(TAG, "Stop engine attempt $attempt failed: ${e.message}")
+                    if (attempt >= 2) {
+                        try {
+                            current.abort()
+                        } catch (_: Exception) {
+                        }
+                    }
+                    delay(250L)
                 }
             }
+            if (!stopped) {
+                try {
+                    current.abort()
+                } catch (_: Exception) {
+                }
+            }
+            engine = null
         }
     }
 

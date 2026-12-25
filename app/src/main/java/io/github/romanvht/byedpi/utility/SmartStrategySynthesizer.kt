@@ -247,9 +247,7 @@ class SmartStrategySynthesizer(private val context: Context) {
         generalSites: List<String> = GENERAL_SITES,
         onProgress: (suspend (SynthProgress) -> Unit)? = null,
     ): SynthResult {
-        BlobUtils.syncBlobs(appContext)
-        DomainListUtils.syncLists(appContext)
-
+        isRunning = true
         val prefs = appContext.getPreferences()
         val listenHost = prefs.getStringNotNull("byedpi_proxy_ip", "127.0.0.1")
         val listenPort = prefs.getIntStringNotNull("byedpi_proxy_port", 1080)
@@ -263,8 +261,9 @@ class SmartStrategySynthesizer(private val context: Context) {
             onProgress?.invoke(SynthProgress(phase, TOTAL_PHASES, title, detail, pct))
         }
 
-        isRunning = true
         try {
+            BlobUtils.syncBlobs(appContext)
+            DomainListUtils.syncLists(appContext)
             // Phase 1: YouTube / GoogleVideo TCP + 16KB/64KB throttle detector
             val phase1Title = "Фаза 1/3 · YouTube TCP"
             val ytScores = mutableListOf<TcpCandidateScore>()
