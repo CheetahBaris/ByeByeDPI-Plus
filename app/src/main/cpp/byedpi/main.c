@@ -1114,6 +1114,9 @@ int parse_args(int argc, char **argv)
             
         case 'T':;
             float f = strtof(optarg, &end);
+            // Aудит 6.3: кламп 0..3600 с — отрицательный/NaN/гигантский timeout ломает логику.
+            if (!(f >= 0.0f)) f = 0.0f;
+            if (f > 3600.0f) f = 3600.0f;
             params.timeout = (f * 1000);
             if (*end == ':')
                 params.tcp_to_bytes_lim = strtof(end + 1, &end);
@@ -1123,6 +1126,9 @@ int parse_args(int argc, char **argv)
             
         case 'W':
             f = strtof(optarg, &end);
+            // Aудит 6.3: тот же кламп для tls_timeout.
+            if (!(f >= 0.0f)) f = 0.0f;
+            if (f > 3600.0f) f = 3600.0f;
             params.tls_timeout = (f * 1000);
             if (*end == ':') 
                 params.tls_to_count_lim = strtof(end + 1, &end);

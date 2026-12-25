@@ -1019,7 +1019,9 @@ static int on_response(struct poolhd *pool, struct eval *val,
     struct desync_params *dp = params.dp;
     
     char *req = val->pair->sq_buff->data;
-    ssize_t qn = val->pair->sq_buff->size;
+    // Aудит 6.2: ->size это ёмкость буфера (16384), не длина запроса — парсеры видели
+    // мусор за данными и давали ложные DETECT_TLS_ERR/redirect. Длина — в ->lock (как race-путь).
+    ssize_t qn = val->pair->sq_buff->lock;
     
     val->pair->dp_mask |= val->pair->dp->bit;
     

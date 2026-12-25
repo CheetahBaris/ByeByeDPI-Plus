@@ -204,7 +204,7 @@ object StrategyArgs {
             'c' -> intRange("-$opt", value, 1, 32000)
             'a' -> intRange("-$opt", value, 0, 10000)
             'x' -> intRange("-$opt", value, 0, 3)
-            'T' -> if (TIMEOUT.matches(value)) null else "плохой таймаут -T: $value"
+            'T', 'W' -> checkTimeout(opt, value)
             'V' -> if (checkNumList(value, 65535)) null else "плохой диапазон -V: $value"
             'R' -> if (checkNumList(value, Int.MAX_VALUE)) null else "плохой диапазон -R: $value"
             'K' -> if (csvItems(value, Regex("[thuiqd]+"))) null else "плохой -K: $value"
@@ -234,6 +234,18 @@ object StrategyArgs {
     private fun intRange(label: String, value: String, lo: Int, hi: Int): String? {
         val n = value.toIntOrNull() ?: return "$label ждёт число: $value"
         if (n < lo || n > hi) return "$label вне диапазона $lo..$hi: $n"
+        return null
+    }
+
+    /**
+     * Aудит 6.3: -T/-W — формат числа с опциональными :доп-лимитами (байты/счётчик,
+     * их не клампим); первая часть — секунды таймаута, кап 0..3600 как в движке (main.c).
+     * Раньше -W не валидировался вовсе, а -T принимал любые величины.
+     */
+    private fun checkTimeout(opt: Char, value: String): String? {
+        if (!TIMEOUT.matches(value)) return "плохой таймаут -$opt: $value"
+        val first = value.substringBefore(':').toDoubleOrNull()
+        if (first == null || first > 3600.0) return "-$opt таймаут вне диапазона 0..3600: $value"
         return null
     }
 
