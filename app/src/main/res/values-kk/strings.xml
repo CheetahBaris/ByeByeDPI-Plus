@@ -116,6 +116,7 @@
     <string name="cmd_history_unpin">Бекітуді алып тастау</string>
     <string name="cmd_history_pinned">Бекітілді</string>
     <string name="cmd_history_applied">Қолданылды</string>
+    <string name="cmd_history_vpn_required">Команда сақталды. Қолдану үшін VPN рұқсаты қажет</string>
     <string name="cmd_history_delete">Өшіру</string>
     <string name="telegram_link">Telegram группа</string>
     <string name="title_test">Стратегияларды таңдау</string>

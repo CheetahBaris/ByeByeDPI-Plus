@@ -116,6 +116,7 @@
     <string name="cmd_history_unpin">Открепить</string>
     <string name="cmd_history_pinned">Закреплено</string>
     <string name="cmd_history_applied">Применена</string>
+    <string name="cmd_history_vpn_required">Команда сохранена. Для применения нужно разрешение VPN</string>
     <string name="cmd_history_delete">Удалить</string>
     <string name="telegram_link">Группа Telegram</string>
     <string name="title_test">Подбор стратегий</string>

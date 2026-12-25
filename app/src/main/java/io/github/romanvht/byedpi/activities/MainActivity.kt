@@ -83,7 +83,14 @@ class MainActivity : BaseActivity() {
     private val vpnRegister =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
             if (it.resultCode == RESULT_OK) {
-                ServiceManager.start(this, Mode.VPN)
+                // Для уже запущенной сессии start() — no-op (configure пропускает стартовавшую
+                // сессию), поэтому рестартуем, чтобы применились новые аргументы.
+                if (appStatus.first == AppStatus.Running && getPreferences().mode() == Mode.VPN) {
+                    ServiceManager.restart(this, Mode.VPN)
+                    Toast.makeText(this, R.string.service_restart, Toast.LENGTH_SHORT).show()
+                } else {
+                    ServiceManager.start(this, Mode.VPN)
+                }
             } else {
                 Toast.makeText(this, R.string.vpn_permission_denied, Toast.LENGTH_SHORT).show()
                 updateStatus()
@@ -1048,8 +1055,12 @@ class MainActivity : BaseActivity() {
 
         if (appStatus.first == AppStatus.Running) {
             val mode = getPreferences().mode()
-            if (mode == Mode.VPN && VpnService.prepare(this) != null) {
-                return
+            if (mode == Mode.VPN) {
+                val intentPrepare = VpnService.prepare(this)
+                if (intentPrepare != null) {
+                    vpnRegister.launch(intentPrepare)
+                    return
+                }
             }
 
             ServiceManager.restart(this, mode)

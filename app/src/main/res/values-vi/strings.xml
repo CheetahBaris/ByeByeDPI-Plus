@@ -117,6 +117,7 @@
     <string name="cmd_history_unpin">Bỏ ghim</string>
     <string name="cmd_history_pinned">Đã ghim</string>
     <string name="cmd_history_applied">Đã áp dụng</string>
+    <string name="cmd_history_vpn_required">Đã lưu lệnh. Cần quyền VPN để áp dụng</string>
     <string name="cmd_history_delete">Xóa</string>
     <string name="telegram_link">Nhóm Telegram</string>
     <string name="title_test">Kiểm tra proxy</string>
