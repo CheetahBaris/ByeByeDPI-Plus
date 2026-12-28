@@ -585,4 +585,9 @@
     <string name="update_failed_title">Не удалось обновиться</string>
     <string name="update_open_release">Открыть страницу релиза</string>
     <string name="whats_new_title">Что нового в %1$s</string>
+    <string name="check_updates">Проверить обновления</string>
+    <string name="check_updates_summary">Проверить GitHub на наличие новой версии</string>
+    <string name="update_checking_title">Проверка обновлений…</string>
+    <string name="update_up_to_date_title">Обновлений нет</string>
+    <string name="update_up_to_date_message">У вас последняя версия (%1$s).</string>
 </resources>

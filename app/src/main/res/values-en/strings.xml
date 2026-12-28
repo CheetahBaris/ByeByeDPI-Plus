@@ -585,4 +585,9 @@
     <string name="update_failed_title">Update failed</string>
     <string name="update_open_release">Open release page</string>
     <string name="whats_new_title">What\'s new in %1$s</string>
+    <string name="check_updates">Check for updates</string>
+    <string name="check_updates_summary">Check GitHub for a newer version</string>
+    <string name="update_checking_title">Checking for updates…</string>
+    <string name="update_up_to_date_title">No updates</string>
+    <string name="update_up_to_date_message">You are running the latest version (%1$s).</string>
 </resources>

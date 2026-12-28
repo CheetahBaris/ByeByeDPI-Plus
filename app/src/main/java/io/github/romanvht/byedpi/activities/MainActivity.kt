@@ -8,13 +8,10 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.SharedPreferences
 import android.graphics.drawable.GradientDrawable
-import android.net.Uri
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
-import android.provider.Settings
 import android.util.Log
 import android.view.Menu
 import android.view.MenuItem
@@ -30,7 +27,6 @@ import androidx.activity.result.ActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
-import androidx.core.content.FileProvider
 import androidx.core.content.edit
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -1079,125 +1075,9 @@ class MainActivity : BaseActivity() {
     private fun checkForUpdatesOnLaunch() {
         val prefs = getPreferences()
         lifecycleScope.launch {
-            showWhatsNewAfterUpdate(prefs)
-            showUpdateAvailable(prefs)
+            UpdateDialogs.showWhatsNewAfterUpdate(this@MainActivity, prefs)
+            UpdateDialogs.showUpdateAvailable(this@MainActivity, prefs)
         }
-    }
-
-    /** Сводка «что нового» при запуске после обновления (в т.ч. ручного). */
-    private suspend fun showWhatsNewAfterUpdate(prefs: SharedPreferences) {
-        val current = UpdateChecker.currentVersion()
-        val lastSeen = prefs.getStringNotNull("last_seen_version", "")
-        if (lastSeen == current) return
-        prefs.edit { putString("last_seen_version", current) }
-        if (lastSeen.isEmpty()) return // первый запуск после introducing фичи — без диалога
-        val changelog = UpdateChecker.changelogForVersion(current) ?: return
-        if (isFinishing || isDestroyed) return
-        showScrollableDialog(
-            getString(R.string.whats_new_title, current),
-            changelog,
-        )
-    }
-
-    /** Фоновая проверка новой версии; диалог со сводкой (не чаще одного раза на версию). */
-    private suspend fun showUpdateAvailable(prefs: SharedPreferences) {
-        val update = UpdateChecker.check() ?: return
-        if (update.version == prefs.getString("update_dismissed_version", null)) return
-        if (isFinishing || isDestroyed) return
-        AlertDialog.Builder(this)
-            .setTitle(getString(R.string.update_available_title, update.version))
-            .setView(buildScrollableText(update.changelog))
-            .setNegativeButton(R.string.update_dismiss) { _, _ ->
-                prefs.edit { putString("update_dismissed_version", update.version) }
-            }
-            .setPositiveButton(R.string.update_download) { _, _ -> installUpdate(update) }
-            .show()
-    }
-
-    private fun installUpdate(update: UpdateChecker.AppUpdate) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-            !packageManager.canRequestPackageInstalls()
-        ) {
-            Toast.makeText(this, R.string.update_install_permission, Toast.LENGTH_LONG).show()
-            startActivity(
-                Intent(
-                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                    Uri.parse("package:$packageName"),
-                ),
-            )
-            return
-        }
-
-        val progressText = TextView(this).apply {
-            setPadding(
-                (24 * resources.displayMetrics.density).toInt(),
-                (16 * resources.displayMetrics.density).toInt(),
-                (24 * resources.displayMetrics.density).toInt(),
-                (16 * resources.displayMetrics.density).toInt(),
-            )
-        }
-        val dialog = AlertDialog.Builder(this)
-            .setTitle(R.string.update_downloading)
-            .setView(progressText)
-            .setCancelable(false)
-            .create()
-        dialog.show()
-
-        lifecycleScope.launch {
-            try {
-                val file = UpdateChecker.download(this@MainActivity, update) { percent ->
-                    progressText.text = getString(R.string.update_downloading_progress, percent)
-                }
-                dialog.dismiss()
-                openInstaller(file)
-            } catch (exception: Exception) {
-                Log.e(TAG, "Update download failed", exception)
-                dialog.dismiss()
-                showUpdateError(update, exception.message ?: "")
-            }
-        }
-    }
-
-    private fun openInstaller(file: File) {
-        val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, "application/vnd.android.package-archive")
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        try {
-            startActivity(intent)
-        } catch (exception: Exception) {
-            Log.e(TAG, "Failed to open installer", exception)
-        }
-    }
-
-    private fun showUpdateError(update: UpdateChecker.AppUpdate, error: String) {
-        AlertDialog.Builder(this)
-            .setTitle(R.string.update_failed_title)
-            .setMessage(error)
-            .setNeutralButton(R.string.update_open_release) { _, _ ->
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(update.releaseUrl)))
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
-    }
-
-    private fun showScrollableDialog(title: String, body: String) {
-        AlertDialog.Builder(this)
-            .setTitle(title)
-            .setView(buildScrollableText(body))
-            .setPositiveButton(android.R.string.ok, null)
-            .show()
-    }
-
-    private fun buildScrollableText(text: String): View {
-        val padding = (24 * resources.displayMetrics.density).toInt()
-        val textView = TextView(this).apply {
-            this.text = text
-            setPadding(padding, padding / 2, padding, padding / 2)
-        }
-        return ScrollView(this).apply { addView(textView) }
     }
 
     private fun requestBatteryOptimization() {

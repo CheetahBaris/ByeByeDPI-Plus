@@ -15,6 +15,7 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.activity.ComponentActivity
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
@@ -89,6 +90,16 @@ class MainSettingsFragment : PreferenceFragmentCompat() {
         findPreferenceNotNull<Preference>("update_flowseal")
             .setOnPreferenceClickListener {
                 startFlowsealUpdate()
+                true
+            }
+
+        findPreferenceNotNull<Preference>("check_updates")
+            .setOnPreferenceClickListener {
+                val activity = requireActivity() as ComponentActivity
+                val prefs = requireContext().getPreferences()
+                viewLifecycleOwner.lifecycleScope.launch {
+                    UpdateDialogs.checkManually(activity, prefs)
+                }
                 true
             }
 

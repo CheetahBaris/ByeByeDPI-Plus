@@ -13,8 +13,9 @@ import java.net.URL
 
 /**
  * In-app проверка обновлений: GitHub Releases API (`releases/latest`) + сводка
- * «что нового» из секции CHANGELOG.md по тегу. Все ошибки сети/парсинга молча
- * гасятся (null + лог) — проверка не должна мешать запуску приложения.
+ * «что нового» из секции CHANGELOG.md по тегу. [checkWithResult] отдаёт явный
+ * исход (UpToDate/Available/Failed); фоновая проверка при запуске считает
+ * всё кроме Available молчанием — проверка не должна мешать запуску приложения.
  *
  * Ссылки:
  * - API: https://api.github.com/repos/<repo>/releases/latest
@@ -39,30 +40,44 @@ object UpdateChecker {
     /** Текущая версия без суффикса «-debug» (debug-сборки сравниваются как release). */
     fun currentVersion(): String = BuildConfig.VERSION_NAME.removeSuffix("-debug")
 
-    /** Проверяет GitHub Releases: есть ли версия новее текущей. Ошибка -> null. */
-    suspend fun check(): AppUpdate? = withContext(Dispatchers.IO) {
+    /** Исход проверки релиза: явный для ручной проверки из настроек. */
+    sealed class CheckResult {
+        data object UpToDate : CheckResult()
+        data class Available(val update: AppUpdate) : CheckResult()
+        data class Failed(val error: String) : CheckResult()
+    }
+
+    /** Страница релизов на GitHub — запасной путь, если проверка не удалась. */
+    val releasesUrl: String get() = "https://github.com/$REPO/releases"
+
+    /** Проверяет GitHub Releases: есть ли версия новее текущей. */
+    suspend fun checkWithResult(): CheckResult = withContext(Dispatchers.IO) {
         try {
             val body = httpGet("https://api.github.com/repos/$REPO/releases/latest")
-                ?: return@withContext null
+                ?: return@withContext CheckResult.Failed("GitHub не ответил")
             val release = JSONObject(body)
             val tag = release.optString("tag_name").removePrefix("v").trim()
-            if (tag.isBlank() || !isNewer(tag, currentVersion())) return@withContext null
+            if (tag.isBlank()) return@withContext CheckResult.Failed("У релиза нет тега")
+            if (!isNewer(tag, currentVersion())) return@withContext CheckResult.UpToDate
 
-            val asset = pickAsset(release.optJSONArray("assets")) ?: return@withContext null
+            val asset = pickAsset(release.optJSONArray("assets"))
+                ?: return@withContext CheckResult.Failed("Нет APK под архитектуру этого устройства")
             val changelog = fetchChangelog(tag)
                 ?: release.optString("body").ifBlank { null }
                 ?: ""
-            AppUpdate(
-                version = tag,
-                changelog = changelog,
-                apkUrl = asset.url,
-                apkName = asset.name,
-                apkSize = asset.size,
-                releaseUrl = release.optString("html_url"),
+            CheckResult.Available(
+                AppUpdate(
+                    version = tag,
+                    changelog = changelog,
+                    apkUrl = asset.url,
+                    apkName = asset.name,
+                    apkSize = asset.size,
+                    releaseUrl = release.optString("html_url"),
+                )
             )
         } catch (exception: Exception) {
             Log.w(TAG, "Update check failed", exception)
-            null
+            CheckResult.Failed(exception.message ?: "Ошибка сети")
         }
     }
 

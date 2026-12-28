@@ -287,6 +287,12 @@
             android:summary="@string/open_source_licenses_summary" />
 
         <Preference
+            android:key="check_updates"
+            android:icon="@drawable/ic_autorenew"
+            android:title="@string/check_updates"
+            android:summary="@string/check_updates_summary" />
+
+        <Preference
             android:key="version"
             android:icon="@drawable/ic_info"
             android:title="@string/version"
