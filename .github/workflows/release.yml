@@ -91,14 +91,15 @@ jobs:
           body: |
             ## ByeByeDPI+ ${{ env.RELEASE_TAG }}
 
-            **Engine `ciadpi 17.6-max`** (all new flags opt-in, defaults unchanged):
-            HRR re-desync (`-J`), retransmit-triggered failover (`-A ...,ret=N`),
-            `--tamper-window`, ADVICE diagnostics (torst/tls_err/redirect/connect/ret
-            counters in stats and diagnostics), `--seg-delay`, `--fix-seg`.
+            **Обновления внутри приложения**: автоматическая проверка новой версии
+            на GitHub Releases при запуске, сводка «что нового» из CHANGELOG.md по тегу,
+            скачивание APK под архитектуру устройства и запуск инсталлера.
+            Кнопка «Проверить обновления» в настройках — с явным результатом:
+            «обновлений нет», диалог новой версии или ошибка со ссылкой на релиз.
 
-            **AI Lab** — LLM-assisted strategy tuning fallback (main menu + Test Activity):
-            iterative candidate probing with OpenAI-compatible local/remote models,
-            ADVICE counters in prompts, knowledge-base editor, winners cache.
+            **Ремонт по аудиту репозитория (фазы 1–6)**: ключ LLM больше не попадает
+            в облачный бэкап; жизненный цикл логов и ротация; гонки AI Lab;
+            DoH-резолвер; UB и переполнения в движке.
 
             Install: pick the APK for your device ABI (arm64-v8a is the common one).
             Verify with `SHA256SUMS.txt` (`sha256sum -c SHA256SUMS.txt`).
