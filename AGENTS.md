@@ -109,5 +109,11 @@
      мердж фаз в main по подтверждению пользователя, push — только по явной команде.
    - Порядок мерджа: P2 раньше P4 (обе трогают LabStore.kt, но разные регионы — конфликтов
      не ждут). Фаза 7.2 (MANAGE_EXTERNAL_STORAGE → SAF) — ждёт решения пользователя.
-3. Плагин памяти opencode-mem сломан (pruned embeddings) — носитель состояния сессии
-   аудита: `docs/superpowers/AUDIT_SESSION_STATE_2026-12-24.md`.
+3. Плагин памяти opencode-mem ПОЧИНЕН (2026-12-28): причина — в кэше
+   `~/.cache/opencode/npm/opencode-mem@latest/1797934872285` лежала неполная установка
+   3.2.0 без optional-зависимости `@huggingface/transformers`, падали все эмбеддинги.
+   Сломанный каталог удалён, перезапуск opencode → работает целая 3.3.0 (nomic-embed-
+   text-v1 fp32 прогревается, search/profile зелёные). Носитель состояния сессии аудита
+   на случай сбоя: `docs/superpowers/AUDIT_SESSION_STATE_2026-12-24.md`.
+   Внимание: в `opencode-mem.jsonc` включён autoCleanup с retention 30 дней — воспоминания
+   старше 30 дней удаляются автоматически (решение о retention — за пользователем).
