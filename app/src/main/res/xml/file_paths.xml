@@ -2,4 +2,6 @@
 <paths>
     <!-- Логи AI Lab и отчёты статистики для шаринга (cacheDir/logs) -->
     <cache-path name="logs" path="logs/" />
+    <!-- Скачанные APK-обновления для инсталлера (cacheDir/apk) -->
+    <cache-path name="apk" path="apk/" />
 </paths>

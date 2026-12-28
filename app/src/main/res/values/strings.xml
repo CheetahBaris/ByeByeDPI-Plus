@@ -575,4 +575,14 @@
     <string name="lab_copy_done">Логи скопированы в буфер обмена</string>
     <string name="lab_logs_empty">Логов пока нет — запусти подбор.</string>
     <string name="lab_clear_btn">Очистить</string>
+    <!-- In-app проверка обновлений -->
+    <string name="update_available_title">Доступна версия %1$s</string>
+    <string name="update_download">Скачать и установить</string>
+    <string name="update_dismiss">Не сейчас</string>
+    <string name="update_downloading">Скачивание обновления…</string>
+    <string name="update_downloading_progress">Скачивание… %1$d%%</string>
+    <string name="update_install_permission">Разрешите установку из неизвестных источников и повторите</string>
+    <string name="update_failed_title">Не удалось обновиться</string>
+    <string name="update_open_release">Открыть страницу релиза</string>
+    <string name="whats_new_title">Что нового в %1$s</string>
 </resources>

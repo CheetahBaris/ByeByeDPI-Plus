@@ -575,4 +575,14 @@
     <string name="lab_copy_done">Logs copied to clipboard</string>
     <string name="lab_logs_empty">No logs yet — start a selection run.</string>
     <string name="lab_clear_btn">Clear</string>
+    <!-- In-app update check -->
+    <string name="update_available_title">Version %1$s available</string>
+    <string name="update_download">Download &amp; install</string>
+    <string name="update_dismiss">Not now</string>
+    <string name="update_downloading">Downloading update…</string>
+    <string name="update_downloading_progress">Downloading… %1$d%%</string>
+    <string name="update_install_permission">Allow installing from unknown sources, then retry</string>
+    <string name="update_failed_title">Update failed</string>
+    <string name="update_open_release">Open release page</string>
+    <string name="whats_new_title">What\'s new in %1$s</string>
 </resources>
