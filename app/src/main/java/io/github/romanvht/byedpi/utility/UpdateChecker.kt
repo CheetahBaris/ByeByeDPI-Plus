@@ -141,7 +141,7 @@ object UpdateChecker {
         return extractSection(markdown, tag.removePrefix("v"))
     }
 
-    /** Секция «## [version]» до следующего «## » заголовка. */
+    /** Секция «## [version]» до следующего «## » заголовка; markdown снят под plain-диалог. */
     internal fun extractSection(markdown: String, version: String): String? {
         val lines = markdown.lines()
         val start = lines.indexOfFirst { it.startsWith("## [$version]") }
@@ -149,7 +149,15 @@ object UpdateChecker {
         val rest = lines.drop(start + 1)
         val end = rest.indexOfFirst { it.startsWith("## ") }
         val section = if (end < 0) rest else rest.take(end)
-        return section.joinToString("\n").trim().ifBlank { null }
+        return cleanMarkdown(section).trim().ifBlank { null }
+    }
+
+    /** Минимальное снятие markdown для TextView без разметки: жирный, backticks, заголовки, маркеры. */
+    private fun cleanMarkdown(lines: List<String>): String = lines.joinToString("\n") { line ->
+        line.replace(Regex("^\\s*#{1,6}\\s*"), "")
+            .replace(Regex("\\*\\*(.+?)\\*\\*"), "$1")
+            .replace("`", "")
+            .replace(Regex("^(\\s*)-\\s+"), "$1• ")
     }
 
     /** Покомпонентное сравнение «X.Y.Z»: true, если candidate новее current. */
