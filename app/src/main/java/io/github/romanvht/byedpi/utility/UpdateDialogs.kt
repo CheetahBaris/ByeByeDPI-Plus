@@ -175,6 +175,8 @@ object UpdateDialogs {
                 openInstaller(activity, file)
             } catch (exception: Exception) {
                 Log.e(TAG, "Update download failed", exception)
+                // Недокачанный файл не должен занимать память.
+                UpdateChecker.cleanDownloadedApks(activity)
                 dialog.dismiss()
                 if (!activity.isFinishing && !activity.isDestroyed) {
                     showUpdateError(activity, update, exception.message ?: "")

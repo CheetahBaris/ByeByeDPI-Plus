@@ -1074,6 +1074,8 @@ class MainActivity : BaseActivity() {
 
     private fun checkForUpdatesOnLaunch() {
         val prefs = getPreferences()
+        // Остаток прошлой сессии: APK, скачанный но не установленный, — удаляем.
+        UpdateChecker.cleanDownloadedApks(this)
         lifecycleScope.launch {
             UpdateDialogs.showWhatsNewAfterUpdate(this@MainActivity, prefs)
             UpdateDialogs.showUpdateAvailable(this@MainActivity, prefs)

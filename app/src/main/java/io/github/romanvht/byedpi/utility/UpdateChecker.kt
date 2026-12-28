@@ -129,6 +129,17 @@ object UpdateChecker {
         }
     }
 
+    /**
+     * Удаляет скачанные APK из cacheDir/apk/. Вызывается при запуске (остаток
+     * прошлой сессии, если установка не состоялась) и при ошибке загрузки
+     * (недокачанный файл) — APK не должен занимать память без дела.
+     */
+    fun cleanDownloadedApks(context: Context) {
+        runCatching {
+            File(context.cacheDir, "apk").listFiles()?.forEach { it.delete() }
+        }
+    }
+
     // ---- internals ----
 
     private data class Asset(val name: String, val url: String, val size: Long)
