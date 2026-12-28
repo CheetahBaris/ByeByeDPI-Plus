@@ -3,6 +3,15 @@
 All notable changes to **ByeByeDPI+** are documented in this file.  
 Format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.3] — 2026-12-28
+
+### Fixed
+- **Скачанный APK обновления больше не занимает память без дела**: если установка
+  не состоялась (пользователь отменил инсталлер, система отклонила установку,
+  загрузка прервалась), файл удаляется при следующем запуске приложения, а
+  недокачанный фрагмент — сразу при ошибке загрузки. Файл лежал в приватном
+  кэше приложения (cacheDir/apk/) и был не виден ни пользователю, ни системе.
+
 ## [0.4.2] — 2026-12-28
 
 ### Added
